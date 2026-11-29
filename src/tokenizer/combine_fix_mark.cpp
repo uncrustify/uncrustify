@@ -1503,7 +1503,8 @@ void mark_function(Chunk *pc)
     * mWriter( "class Clst_"c )( somestr.getText() )( " : Cluster {"c ).newline;
     *
     * For it to be a function variable def, there must be a '*' followed by a
-    * single word or by a sequence of one or more expressions each within brackets.
+    * single word, optionally preceded by qualifiers, or by a sequence of one
+    * or more expressions each within brackets.
     *
     * Otherwise, it must be chained function calls.
     */
@@ -1531,6 +1532,11 @@ void mark_function(Chunk *pc)
          tmp1 = tmp2->GetNextNcNnl();
       }
       tmp2 = tmp1->GetNextNcNnl();
+
+      while (tmp2->Is(E_Token::CT_QUALIFIER))
+      {
+         tmp2 = tmp2->GetNextNcNnl();
+      }
 
       if (tmp2->IsString(")"))
       {
