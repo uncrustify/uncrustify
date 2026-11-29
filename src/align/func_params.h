@@ -11,6 +11,9 @@
 
 class Chunk;
 
+//! Whether pc is the open parenthesis of a prototype handled by align_func_params()
+bool is_func_params_paren(const Chunk *pc);
+
 void align_func_params();
 Chunk *align_func_param(Chunk *start);
 
