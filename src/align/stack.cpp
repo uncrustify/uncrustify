@@ -543,6 +543,12 @@ void AlignStack::Flush()
          pc->AlignData().amp_style   = m_amp_style;
          pc->AlignData().star_style  = m_star_style;
       }
+      else
+      {
+         // pc may start an older group (e.g. from a previous loop of the
+         // code_width loop), which this group replaces
+         pc->ResetFlagBits(PCF_ALIGN_START);
+      }
       pc->AlignData().gap  = m_gap;
       pc->AlignData().next = m_aligned.GetChunk(idx + 1);
 

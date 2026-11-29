@@ -15,8 +15,11 @@
  * Change the top-level indentation only by changing the column member in
  * the chunk structures.
  * The level indicator must already be set.
+ *
+ * @param align_again  whether to apply the existing alignments again at the end
+ *                     (see quick_align_again())
  */
-void indent_text();
+void indent_text(bool align_again = true);
 
 
 /**
