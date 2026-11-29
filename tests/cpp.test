@@ -253,6 +253,16 @@
 30244  cpp/align_func_params_thresh_2.cfg                   cpp/align_func_params.cpp
 30245  cpp/align_func_params_thresh_3.cfg                   cpp/align_func_params.cpp
 30246  cpp/align_func_params_thresh_4.cfg                   cpp/align_func_params.cpp
+
+# align_func_params_thresh must see the columns of the parameters after an earlier
+# aligner (align_func_proto_span, align_typedef_span, align_var_def_span) moved the prototype
+35100  cpp/align_func_params_thresh_after_align-1.cfg       cpp/align_func_params_thresh_after_align.cpp
+35101  cpp/align_func_params_thresh_after_align-1.cfg       cpp/align_func_params_thresh_after_align_multi.cpp
+35102  cpp/align_func_params_thresh_after_align-2.cfg       cpp/align_func_params_thresh_after_align_typedef.cpp
+35103  cpp/align_func_params_thresh_after_align-3.cfg       cpp/align_func_params_thresh_after_align_var_def.cpp
+35104  cpp/align_func_params_thresh_after_align-1.cfg       cpp/align_func_params_thresh_after_align_far.cpp
+35105  cpp/align_func_params_thresh_after_align-4.cfg       cpp/align_func_params_thresh_after_align_indent_param.cpp
+
 30247  common/empty.cfg                                     cpp/Issue_2332.cpp
 30248  cpp/Issue_2831.cfg                                   cpp/Issue_2831.cpp
 30249  cpp/align-330.cfg                                    cpp/align-330.cpp
