@@ -162,7 +162,7 @@ const char *get_pattern_class(pattern_class_e p_class)
 
 
 // make a protocol of the track
-void protocol_track_SP(Chunk *pc)
+void protocol_track_SP(Chunk const *pc)
 {
    if (pc->GetTrackingData_SP() == nullptr)
    {
