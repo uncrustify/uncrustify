@@ -2936,6 +2936,21 @@ void indent_text()
                {
                   frm.top().SetIndent(get_indent_first_continue(pc->GetNext()));
                }
+               else if (  !indent_bool_more
+                       && pc->Is(E_Token::CT_ANGLE_OPEN)
+                       && pc->GetLevel() == pc->GetBraceLevel()
+                       && language_is_set(lang_flag_e::LANG_CPP)
+                       && frm.prev().GetOpenToken() == E_Token::CT_CLASS_COLON
+                       && !options::indent_class_colon()
+                       && frm.prev().GetOpenChunk()->IsOnSameLine(pc)
+                       && !frm.prev().GetOpenChunk()->GetPrevNc()->IsNewline())
+               {
+                  // An inline base-specifier colon should not add a second
+                  // indentation level before the template continuation.
+                  const auto &base = frm.at(frm.size() - 3);
+                  frm.top().SetIndent(base.GetIndentTmp());
+                  frm.top().SetIndentTab(base.GetIndentTab());
+               }
                else if (!indent_bool_more)
                {
                   frm.top().SetIndent(frm.prev().GetIndent());
