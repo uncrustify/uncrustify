@@ -29,7 +29,7 @@ using namespace uncrustify;
  * A newline at a deeper level than 'pc', as in a parameter list or in a
  * function body, does not end the line.
  */
-static bool is_after_decl_on_line(Chunk *pc)
+static bool is_after_decl_on_line(Chunk const *pc)
 {
    // whether a statement ends between 'tmp' and 'pc': the tokenizer can also
    // mark the return type of a prototype as a variable definition, as

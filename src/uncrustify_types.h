@@ -142,7 +142,7 @@ typedef std::pair<size_t, char *>     TrackNumber_SP; // track for "trackNumber"
 typedef std::vector<TrackNumber_SP>   TrackList_SP;   // list of tracks
 
 // make a protocol of the track
-void protocol_track_SP(Chunk *pc);
+void protocol_track_SP(Chunk const *pc);
 
 
 ////! list of all programming languages Uncrustify supports
