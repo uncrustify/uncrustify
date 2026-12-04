@@ -100,31 +100,26 @@ repos:
           - --inline-suppr
           - --check-level=exhaustive
           # Note: sort suppressions alphabetically for easier merges
-          - --suppress=checkersReport
-          - --suppress=compareValueOutOfTypeRangeError ## Comparing expression of type 'signed int' against value 2147483647. Condition is always true.
-          - --suppress=constParameterCallback
-          - --suppress=constParameterPointer           ## Parameter 'xxx' can be declared as pointer to const
-          - --suppress=constParameterReference         ## Parameter 'x' can be declared as reference to const
-          - --suppress=constVariablePointer            ## Variable 'xxx' can be declared as pointer to const
-          - --suppress=containerOutOfBounds            ## Out of bounds access in expression 'xxx[idx]' because 'xxx' is empty.
-          - --suppress=functionStatic                  ## The member function 'xxx::yyy' can be static.
-          - --suppress=knownConditionTrueFalse         ## Condition 'xxx' is always false
-          - --suppress=missingInclude:*.h
+          - --suppress=constParameterPointer:align/func_proto.cpp
+          - --suppress=missingInclude:base_types.h
+          - --suppress=missingInclude:config.h
+          - --suppress=missingInclude:mark_change.h
+          - --suppress=missingInclude:options.h
+          - --suppress=missingInclude:windows_compat.h
           - --suppress=missingInclude:uncrustify_emscripten.cpp
-          - --suppress=missingIncludeSystem
-          - --suppress=missingInclude                        ## guy
-          - --suppress=noCopyConstructor
-          - --suppress=noExplicitConstructor
-          - --suppress=noOperatorEq
-          - --suppress=passedByValueCallback  ## Function parameter 'xxx' should be passed by const reference. However it seems that 'yyy' is a callback function.
-          - --suppress=returnDanglingLifetime
-          - --suppress=uninitMemberVarNoCtor  ## Member variable 'xxx::yyy' has no initializer.
-          ##- --suppress=unknownMacro:uncrustify_emscripten.cpp   guy
+          - --suppress=noCopyConstructor:args.cpp
+          - --suppress=returnDanglingLifetime:pcf_flags.h
+          - --suppress=noExplicitConstructor:enum_flags.h
+          - --suppress=noExplicitConstructor:unc_text.h
+          - --suppress=noExplicitConstructor:options_for_QT.cpp
+          - --suppress=noExplicitConstructor:sorting.cpp
+          - --suppress=noExplicitConstructor:tokenizer/tokenize.cpp
+          - --suppress=noOperatorEq:args.cpp
           - --suppress=unknownMacro
           - --suppress=unmatchedSuppression
           - --suppress=unusedFunction
           - --suppress=unusedPrivateFunction
-          - --suppress=unusedStructMember                               ## guy
+          - --suppress=unusedStructMember
           - --suppress=unusedStructMember:args.h
           - --suppress=unusedStructMember:chunk.h
           - --suppress=unusedStructMember:language_names.h
@@ -135,14 +130,11 @@ repos:
           - --suppress=unusedStructMember:tokenizer/EnumStructUnionParser.h
           - --suppress=unusedStructMember:unc_text.h
           - --suppress=unusedStructMember:uncrustify_types.h
-          - --suppress=useInitializationList:parsing_frame.cpp                // guy
-          - --suppress=useInitializationList:unc_text.cpp                     // guy
+          - --suppress=useInitializationList:parsing_frame.cpp
+          - --suppress=useInitializationList:unc_text.cpp
           - --suppress=useStlAlgorithm:language_names.cpp
           - --suppress=useStlAlgorithm:option.cpp
           - --suppress=useStlAlgorithm:width.cpp
-          ##- --suppress=useStlAlgorithm
-          ##- --suppress=variableScope          ## The scope of the variable 'xxx' can be reduced.
-          ##- --suppress=variableScope          is not needed, #4810
 
   - repo: https://github.com/cpplint/cpplint
     rev: "2.0.2"

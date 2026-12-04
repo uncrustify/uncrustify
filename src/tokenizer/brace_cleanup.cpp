@@ -588,7 +588,9 @@ static void parse_cleanup(BraceState &braceState, ParsingFrame &frm, Chunk *pc)
             braceState.consumed = true;
             pc->SetParentType(E_Token::CT_WHILE_OF_DO);
          }
-         else
+         else if (  !pc->TestFlags(PCF_IN_PREPROC)
+                 || (  pc->IsNot(E_Token::CT_COMMA)
+                    && !pc->IsParenClose()))
          {
             LOG_FMT(LWARN, "%s: %s(%d): %zu: Error: Expected a semicolon for WHILE_OF_DO, but got '%s'\n",
                     cpd.filename.c_str(), __func__, __LINE__, pc->GetOrigLine(),
@@ -1347,7 +1349,8 @@ static Chunk *insert_vbrace(Chunk *pc, bool after, const ParsingFrame &frm)
 
    if (after)
    {
-      chunk.SetOrigCol(pc->GetOrigCol());
+      chunk.SetOrigCol(pc->GetOrigColEnd());
+      chunk.SetOrigColEnd(pc->GetOrigColEnd());
       chunk.SetType(E_Token::CT_VBRACE_CLOSE);
       return(chunk.CopyAndAddAfter(pc));
    }
@@ -1409,7 +1412,8 @@ static Chunk *insert_vbrace(Chunk *pc, bool after, const ParsingFrame &frm)
       return(Chunk::NullChunkPtr);
    }
    chunk.SetOrigLine(ref->GetOrigLine());
-   chunk.SetOrigCol(ref->GetOrigCol());
+   chunk.SetOrigCol(ref->GetOrigColEnd());
+   chunk.SetOrigColEnd(ref->GetOrigColEnd());
    chunk.SetColumn(ref->GetColumnEnd());                        // Issue # 4537
    chunk.SetPpLevel(ref->GetPpLevel());                         // Issue #3055
    chunk.SetType(E_Token::CT_VBRACE_OPEN);

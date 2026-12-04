@@ -304,8 +304,11 @@ void align_to_column(Chunk *pc, size_t column)
 
       if (almod == align_mode_e::KEEP_ABS)
       {
-         // Keep same absolute column
-         pc->SetColumn(max(pc->GetOrigCol(), min_col));
+         // Keep same absolute column, but not before the end of the previous
+         // chunk (when it is on a single line): min_col does not know the
+         // spaces kept larger than the minimum before the comment
+         const size_t prev_end = (prev->GetNlCount() == 0) ? prev->GetColumn() + min_delta : 0;
+         pc->SetColumn(max(pc->GetOrigCol(), max(min_col, prev_end)));
       }
       else if (almod == align_mode_e::KEEP_REL)
       {
@@ -582,7 +585,7 @@ static void quick_indent_again()
 }
 
 
-void indent_text()
+void indent_text(bool align_again)
 {
    LOG_FUNC_ENTRY();
    bool   did_newline = true;
@@ -4374,8 +4377,11 @@ null_pc:
       exit(EX_IOERR);
    }
 
-   LOG_FMT(LINDLINE, "%s(%d): before quick_align_again\n", __func__, __LINE__);
-   quick_align_again();
+   if (align_again)
+   {
+      LOG_FMT(LINDLINE, "%s(%d): before quick_align_again\n", __func__, __LINE__);
+      quick_align_again();
+   }
    quick_indent_again();
    LOG_FMT(LINDLINE, "%s(%d): after quick_align_again\n", __func__, __LINE__);
 } // indent_text

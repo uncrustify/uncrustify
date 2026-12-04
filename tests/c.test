@@ -677,6 +677,16 @@
 # Issue #4545 - Consistent spacing after cast in typedef struct vs bare struct
 10187  common/empty.cfg                                   c/Issue_4545.c
 
+# trailing comment of a re-indented line
+10188  common/empty.cfg                                 c/reindent_trailing_cmt.c
+10189  common/reindent_trailing_cmt-1.cfg               c/reindent_trailing_cmt.c
+10190  common/reindent_trailing_cmt-2.cfg               c/reindent_trailing_cmt.c
+10191  common/reindent_trailing_cmt-3.cfg               c/reindent_trailing_cmt.c
+10192  common/reindent_trailing_cmt-4.cfg               c/reindent_trailing_cmt_sp.c
+10193  common/reindent_trailing_cmt-5.cfg               c/reindent_trailing_cmt_sp.c
+10194  common/reindent_trailing_cmt-6.cfg               c/reindent_trailing_cmt_sp.c
+10195  common/reindent_trailing_cmt-7.cfg               c/reindent_trailing_cmt.c
+
 # align_func_params_span_num_* tests - Empty lines
 10200  common/align_func_params_span_num_empty_lines-1.cfg  c/align_func_params_span_num_empty_lines.c
 10201  common/align_func_params_span_num_empty_lines-2.cfg  c/align_func_params_span_num_empty_lines.c
@@ -815,3 +825,24 @@
 
 # Issue 4750
 10312  c/Issue_4750.cfg                                   c/Issue_4750.c
+
+# align_func_proto_span: stacks at several levels
+10313  common/align_func_proto_deeper_level-1.cfg       c/align_func_proto_deeper_level.c
+10314  common/align_func_proto_deeper_level-2.cfg       c/align_func_proto_deeper_level.c
+
+# align_func_proto_span: several prototypes on one line
+10315  common/align_func_proto_same_line-1.cfg          c/align_func_proto_same_line.c
+10316  common/align_func_proto_same_line-2.cfg          c/align_func_proto_same_line.c
+10317  common/align_func_proto_same_line-3.cfg          c/align_func_proto_same_line.c
+10318  common/align_func_proto_same_line-4.cfg          c/align_func_proto_same_line.c
+
+# trailing comment of a line aligned again
+10319  common/align_cmt_after_realign-1.cfg             c/align_cmt_after_realign.c
+10320  common/align_cmt_after_realign-2.cfg             c/align_cmt_after_realign.c
+10321  common/align_cmt_after_realign-3.cfg             c/align_cmt_after_realign.c
+10322  common/align_cmt_after_realign-4.cfg             c/align_cmt_after_realign.c
+
+# space after a virtual brace open
+10323  common/space_after_vbrace_open-1.cfg             c/space_after_vbrace_open.c
+10324  common/space_after_vbrace_open-2.cfg             c/space_after_vbrace_open.c
+10325  common/space_after_vbrace_open-3.cfg             c/space_after_vbrace_open.c

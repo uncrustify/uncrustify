@@ -2452,6 +2452,15 @@ void uncrustify_file(const MemoryFile &fm, FILE *pfout, const char *parsed_file,
             newlines_remove_disallowed();
             first = false;
          }
+
+         if (old_changes != cpd.changes)
+         {
+            // The lines split above only have an approximate column:
+            // re-indent them, so that the next align_all() sees their final
+            // columns. Do not apply the current alignments again: they were
+            // computed before the split, and align_all() redoes them.
+            indent_text(false);
+         }
       }
       dump_step(dump_file, "Inside second while loop");
    } while (old_changes != cpd.changes);
