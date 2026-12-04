@@ -61,6 +61,34 @@ it, one in column 1 stays there (unless indent_col1_comment is set), and one
 further right goes back to the brace level.
 
 
+Wrapping C++ comments
+---------------------
+
+When cmt_width wraps a C++ Doxygen comment, set sp_cmt_cpp_doxygen = true
+to keep its prefix ('///', '///<', '//!' or '//!<') on the continuation
+lines.  Otherwise, those lines start with plain '//'.
+
+For 'after member' comments, align_right_cmt_doxygen_cont = 1 also keeps
+continuations aligned with the trailing comment on subsequent passes:
+
+  cmt_width = 60
+  sp_cmt_cpp_doxygen = true
+  align_right_cmt_doxygen_cont = 1
+
+For example:
+
+  int x; //!< This description is long enough to wrap onto another line.
+
+becomes:
+
+  int x; //!< This description is long enough to wrap onto
+         //!< another line.
+
+The prefix option controls wrapping; the alignment option alone does not
+preserve the prefix.  Use the original Doxygen comment as input: enabling
+these options does not recover markers already replaced with plain '//'.
+
+
 Effect on Doxygen
 -----------------
 
