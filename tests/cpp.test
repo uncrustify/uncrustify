@@ -778,6 +778,12 @@
 33079  cpp/multi_line_9.cfg                                 cpp/multi_line.cpp
 
 33080  cpp/multi_line_10.cfg                                cpp/multi_line.cpp
+
+# the aligners and the indentation must see the final columns of the lines split by code_width
+35106  cpp/code_width_reindent-1.cfg                        cpp/code_width_reindent_assign.cpp
+35107  cpp/code_width_reindent-2.cfg                        cpp/code_width_reindent_one_liner.cpp
+35108  cpp/code_width_reindent-3.cfg                        cpp/code_width_reindent_assign.cpp
+
 33081  common/space_indent_columns-4.cfg                    cpp/bug_i_552.cpp
 33082  common/empty.cfg                                     cpp/namespace_namespace.cpp
 33083  cpp/bug_i_359.cfg                                    cpp/bug_i_359.cpp

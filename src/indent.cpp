@@ -585,7 +585,7 @@ static void quick_indent_again()
 }
 
 
-void indent_text()
+void indent_text(bool align_again)
 {
    LOG_FUNC_ENTRY();
    bool   did_newline = true;
@@ -4377,8 +4377,11 @@ null_pc:
       exit(EX_IOERR);
    }
 
-   LOG_FMT(LINDLINE, "%s(%d): before quick_align_again\n", __func__, __LINE__);
-   quick_align_again();
+   if (align_again)
+   {
+      LOG_FMT(LINDLINE, "%s(%d): before quick_align_again\n", __func__, __LINE__);
+      quick_align_again();
+   }
    quick_indent_again();
    LOG_FMT(LINDLINE, "%s(%d): after quick_align_again\n", __func__, __LINE__);
 } // indent_text
