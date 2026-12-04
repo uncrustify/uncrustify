@@ -166,9 +166,11 @@ void combine_labels()
               || (  next->Is(E_Token::CT_OC_COLON)
                  && cs_top_is_question(cs, next->GetLevel())))
       {
-         if (cur->Is(E_Token::CT_DEFAULT))
+         Chunk *prev_ncnl = next->GetPrevNcNnl();
+
+         if (prev_ncnl->Is(E_Token::CT_DEFAULT))
          {
-            cur->SetType(E_Token::CT_CASE);
+            prev_ncnl->SetType(E_Token::CT_CASE);
             hit_case = true;
          }
 

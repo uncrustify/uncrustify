@@ -1793,3 +1793,5 @@
 60195  cpp/Issue_4692.cfg                                   cpp/Issue_4692.cpp
 60196  cpp/Issue_4597.cfg                                   cpp/Issue_4597.cpp
 60197  cpp/Issue_4687.cfg                                   cpp/Issue_4687.cpp
+
+60202  common/empty.cfg                                     cpp/Issue_4819.cpp
