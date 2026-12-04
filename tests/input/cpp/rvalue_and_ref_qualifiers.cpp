@@ -409,7 +409,7 @@ class NoexceptClass {
 template<typename T>
 class ExplicitSfinaeClass {
     template<typename U = T,
-        std::enable_if_t<sizeof(U) > 8 && std::is_trivially_copyable<U>::value, int> = 0>
+        std::enable_if_t<(sizeof(U) > 8) && std::is_trivially_copyable<U>::value, int> = 0>
     explicit ExplicitSfinaeClass(U&& val);
 
     template<typename U = T,
