@@ -193,6 +193,7 @@
 30163  cpp/Issue_4220.cfg                                   cpp/Issue_4220.cpp
 30164  cpp/Issue_3120.cfg                                   cpp/Issue_3120.cpp
 30165  cpp/Issue_3259.cfg                                   cpp/Issue_3259.h
+30174  cpp/Issue_4816.cfg                                   cpp/Issue_4816.cpp
 30166  cpp/sp_func_call_user_inside_rparen.cfg              cpp/sp_func_call_user_inside_rparen.cpp
 30167  cpp/nl_inside_empty_func.cfg                         cpp/nl_inside_empty_func.cpp
 30168  cpp/nl_comment_func_def.cfg                          cpp/nl_comment_func_def.cpp
@@ -1775,6 +1776,10 @@
 35011  cpp/align_func_proto_nl_fdef_brace-1.cfg             cpp/align_func_proto_nl_fdef_brace.cpp
 35012  cpp/align_func_proto_nl_fdef_brace-2.cfg             cpp/align_func_proto_nl_fdef_brace.cpp
 
+# Class base-template continuation indentation
+35013  cpp/Issue_4756.cfg                                  cpp/Issue_4756.cpp
+35014  cpp/Issue_4756-colon.cfg                            cpp/Issue_4756.cpp
+
 60180  cpp/declspec_var_def.cfg                             cpp/declspec_extern_c.cpp
 60181  cpp/declspec_var_def.cfg                             cpp/declspec_single.cpp
 60182  cpp/declspec_var_def.cfg                             cpp/declspec_func_decl.cpp
@@ -1794,3 +1799,5 @@
 60196  cpp/Issue_4817.cfg                                   cpp/Issue_4817.cpp
 60197  cpp/Issue_4817.cfg                                   cpp/Issue_4817-base.cpp
 60198  cpp/Issue_4817.cfg                                   cpp/Issue_4817-cpp.cpp
+
+60202  common/empty.cfg                                     cpp/Issue_4819.cpp
