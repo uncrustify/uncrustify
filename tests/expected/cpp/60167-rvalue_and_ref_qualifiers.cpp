@@ -850,6 +850,25 @@ MyClass4&& operator+(MyClass4&& lhs, MyClass4&& rhs) {
 	return std::move(lhs);
 }
 
+void templateArgs()
+{
+	std::function<void(const Bar&&, Bar*&&, Args&&...)> fn;
+	auto x = Foo<const Bar&&, Bar const&&, Bar*&&>{};
+	if (Foo<Bar&&>{}) {}
+	return Foo<Bar&&>{Bar()};
+	return Foo<Baz<Bar&&> > (Bar());
+	return Foo<const Bar&&, Bar const&&, Bar*&&>{};
+	return Foo<void(Bar&&)>{};
+	return Foo<void(int, Args&&...)>{};
+	return Foo<void(const int& a, Args&&... args)>{};
+	return f<Args&&...> (x);
+	co_return Foo<Bar&&>{};
+	return a < b && c > d;
+	return a < (b && c) > d;
+	return a < (args && ...) > b;
+	return (args && ...);
+}
+
 ///>>
 // Make sure detecting && as CT_BOOL works in nested parens and braces
 // and does not leak across expression boundaries
