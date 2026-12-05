@@ -96,22 +96,22 @@ void print_numbering()
 static void output_comment_multi(Chunk *pc);
 
 
-static bool kw_fcn_filename(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_filename(Chunk const *cmt, UncText &out_txt);
 
 
-static bool kw_fcn_class(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_class(Chunk const *cmt, UncText &out_txt);
 
 
-static bool kw_fcn_message(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_message(Chunk const *cmt, UncText &out_txt);
 
 
-static bool kw_fcn_category(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_category(Chunk const *cmt, UncText &out_txt);
 
 
-static bool kw_fcn_scope(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_scope(Chunk const *cmt, UncText &out_txt);
 
 
-static bool kw_fcn_function(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_function(Chunk const *cmt, UncText &out_txt);
 
 
 /**
@@ -120,13 +120,13 @@ static bool kw_fcn_function(Chunk *cmt, UncText &out_txt);
  * If the arg list is '()' or '(void)', then no @params are added.
  * Likewise, if the return value is 'void', then no @return is added.
  */
-static bool kw_fcn_javaparam(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_javaparam(Chunk const *cmt, UncText &out_txt);
 
 
-static bool kw_fcn_fclass(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_fclass(Chunk const *cmt, UncText &out_txt);
 
 
-static bool kw_fcn_year(Chunk *cmt, UncText &out_txt);
+static bool kw_fcn_year(Chunk const *cmt, UncText &out_txt);
 
 
 /**
@@ -156,7 +156,7 @@ static void do_kw_subst(Chunk *pc);
 
 
 //! All output text is sent here, one char at a time.
-static void add_char(UINT32 ch, bool is_literal = false);
+static void add_char(uint32_t ch, bool is_literal = false);
 
 
 static void add_text(const char *ascii_text);
@@ -275,11 +275,11 @@ static void output_cmt_start(cmt_reflow &cmt, Chunk *pc);
  *  2. There is exactly one newline between then
  *  3. They are indented to the same level
  */
-static bool can_combine_comment(Chunk *pc, const cmt_reflow &cmt);
+static bool can_combine_comment(Chunk const *pc, const cmt_reflow &cmt);
 
 
 #define LOG_CONTTEXT() \
-   LOG_FMT(LCONTTEXT, "%s(%d): set cont_text to '%s'\n", __func__, __LINE__, cmt.cont_text.c_str())
+   LOG_FMT(LCONTTEXT, "%s(%d): set cont_text to '%s'\n", __func__, __LINE__, cmt.cont_text.GetLogText())
 
 
 static void add_spaces()
@@ -292,7 +292,7 @@ static void add_spaces()
 }
 
 
-static void add_char(UINT32 ch, bool is_literal)
+static void add_char(uint32_t ch, bool is_literal)
 {
    // If we did a '\r' and it isn't followed by a '\n', then output a newline
    if (  (cpd.last_char == '\r')
@@ -343,8 +343,7 @@ static void add_char(UINT32 ch, bool is_literal)
 
          int indent_with_tabs = options::pp_indent_with_tabs();
 
-         if (  cpd.in_preproc != CT_PREPROC
-            || indent_with_tabs == -1)
+         if (indent_with_tabs == -1)
          {
             indent_with_tabs = options::indent_with_tabs();
          }
@@ -522,25 +521,26 @@ void output_parsed(FILE *pfile, bool withOptions)
    // and              430: ... fprintf(pfile, "%s# %3zu>%19.19s[%19.19s] ...
    // here                                                xx xx   xx xx
 #ifdef WIN32
-   fprintf(pfile, "# Line                Tag         Parent_type  Type of the parent         Columns Br/Lvl/pp     Nl  Text");
+   fprintf(pfile, "# Line                Tag         Parent_type  Type of the parent         Columns Len Br/Lvl/pp     Nl  Text");
 #else // not WIN32
-   fprintf(pfile, "# Line                Tag         Parent_type  Type of the parent         Columns Br/Lvl/pp             Flags   Nl  Text");
+   fprintf(pfile, "# Line                Tag         Parent_type  Type of the parent         Columns Len Br/Lvl/pp             Flags   Nl  Text");
 #endif // ifdef WIN32
 
-   for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
+   for (Chunk const *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
    {
 #ifdef WIN32
-      fprintf(pfile, "%s# %3d>%19.19s|%19.19s|%19.19s[%3d/%3d/%3d/%3d][%d/%d/%d][%d-%d]",
+      fprintf(pfile, "%s# %3d>%19.19s|%19.19s|%19.19s[%3d/%3d/%3d/%3d][%2d][%d/%d/%d][%d-%d]",
               eol_marker, static_cast<int>(pc->GetOrigLine()), get_token_name(pc->GetType()),
-              get_token_name(pc->GetParentType()), get_token_name(pc->GetTypeOfParent()),
-              static_cast<int>(pc->GetColumn()), static_cast<int>(pc->GetOrigCol()), static_cast<int>(pc->GetOrigColEnd()), static_cast<int>(pc->GetOrigPrevSp()),
-              static_cast<int>(pc->GetBraceLevel()), static_cast<int>(pc->GetLevel()), static_cast<int>(pc->GetPpLevel()), static_cast<int>(pc->GetNlCount()), pc->GetAfterTab());
+              get_token_name(pc->GetParentType()), get_token_name(pc->GetTypeOfParent()), static_cast<int>(pc->GetColumn()),
+              static_cast<int>(pc->GetOrigCol()), static_cast<int>(pc->GetOrigColEnd()), static_cast<int>(pc->GetOrigPrevSp()),
+              static_cast<int>(pc->Len()), static_cast<int>(pc->GetBraceLevel()), static_cast<int>(pc->GetLevel()),
+              static_cast<int>(pc->GetPpLevel()), static_cast<int>(pc->GetNlCount()), pc->GetAfterTab());
 #else // not WIN32
-      fprintf(pfile, "%s# %3zu>%19.19s|%19.19s|%19.19s[%3zu/%3zu/%3zu/%3zu][%zu/%zu/%zu]",
+      fprintf(pfile, "%s# %3zu>%19.19s|%19.19s|%19.19s[%3zu/%3zu/%3zu/%3zu][%2zu][%zu/%zu/%zu]",
               eol_marker, pc->GetOrigLine(), get_token_name(pc->GetType()),
               get_token_name(pc->GetParentType()), get_token_name(pc->GetTypeOfParent()),
               pc->GetColumn(), pc->GetOrigCol(), pc->GetOrigColEnd(), pc->GetOrigPrevSp(),
-              pc->GetBraceLevel(), pc->GetLevel(), pc->GetPpLevel());
+              pc->Len(), pc->GetBraceLevel(), pc->GetLevel(), pc->GetPpLevel());
       // Print pc flags in groups of 4 hex characters
       char flag_string[24];
       snprintf(flag_string, sizeof(flag_string), "%16llx", static_cast<PcfFlags::int_t>(pc->GetFlags()));
@@ -549,23 +549,12 @@ void output_parsed(FILE *pfile, bool withOptions)
               pc->GetNlCount(), pc->GetAfterTab());
 #endif // ifdef WIN32
 
-      if (  pc->IsNot(CT_NEWLINE)
-         && (pc->Len() != 0))
+      for (size_t cnt = 0; cnt < pc->GetColumn(); cnt++)
       {
-         for (size_t cnt = 0; cnt < pc->GetColumn(); cnt++)
-         {
-            fprintf(pfile, " ");
-         }
-
-         if (pc->IsNot(CT_NL_CONT))
-         {
-            fprintf(pfile, "%s", pc->Text());
-         }
-         else
-         {
-            fprintf(pfile, "\\");
-         }
+         fprintf(pfile, " ");
       }
+
+      fprintf(pfile, "%s", pc->GetLogText());
 
       if (options::debug_decode_the_flags())
       {
@@ -590,7 +579,7 @@ void output_parsed_csv(FILE *pfile)
    fprintf(pfile, "Line,Tag,Parent_type,Type of the parent,Column,Orig Col Strt,"
            "Orig Col End,Orig Sp Before,Br,Lvl,pp,Flags,Nl Before,Nl After,Text,");
 
-   for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
+   for (Chunk const *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
    {
       fprintf(pfile, "%s%zu,%s,%s,%s,%zu,%zu,%zu,%zu,%zu,%zu,%zu,",
               eol_marker, pc->GetOrigLine(), get_token_name(pc->GetType()),
@@ -611,7 +600,7 @@ void output_parsed_csv(FILE *pfile)
       fprintf(pfile, "%zu,%d,",
               pc->GetNlCount(), pc->GetAfterTab());
 
-      if (  pc->IsNot(CT_NEWLINE)
+      if (  pc->IsNot(E_Token::CT_NEWLINE)
          && (pc->Len() != 0))
       {
          fprintf(pfile, "\"");
@@ -621,9 +610,9 @@ void output_parsed_csv(FILE *pfile)
             fprintf(pfile, " ");
          }
 
-         if (pc->IsNot(CT_NL_CONT))
+         if (pc->IsNot(E_Token::CT_NL_CONT))
          {
-            for (auto *ch = pc->Text(); *ch != '\0'; ++ch)
+            for (auto *ch = pc->GetLogText(); *ch != '\0'; ++ch)
             {
                fprintf(pfile, "%c", *ch);
 
@@ -647,30 +636,31 @@ void output_parsed_csv(FILE *pfile)
 
 
 // Compares two tracks according to second in descending order.
-bool compareTrack(TrackNumber t1, TrackNumber t2)
+// for the sp_ options
+bool compareTrack_SP(TrackNumber_SP t1, TrackNumber_SP t2)
 {
-   char *t1s          = t1.second;
-   char *t2s          = t2.second;
-   int  vergleich     = strcmp(t2s, t1s);
-   bool int_vergleich = vergleich > 0;
+   char const *t1s          = t1.second;
+   char const *t2s          = t2.second;
+   int        vergleich     = strcmp(t2s, t1s);
+   bool       int_vergleich = vergleich > 0;
 
    return(int_vergleich);
-}
+} // bool compareTrack_SP
 
 
-void DecodeTrackingData(Chunk *pc)
+void DecodeTrackingData_SP(Chunk *pc)
 {
-   if (pc->GetTrackingData() == nullptr)
+   if (pc->GetTrackingData_SP() == nullptr)
    {
       return;
    }
    // insert <here> the HTML code for the tracking
    LOG_FMT(LGUY, "%s(%d): Text is %s, orig_line is %zu, column is %zu\n",
-           __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetColumn());
+           __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetColumn());
    LOG_FMT(LGUY, " Tracking info are: \n");
-   LOG_FMT(LGUY, "  number of track(s) %zu\n", pc->GetTrackingData()->size());
+   LOG_FMT(LGUY, "  number of track(s) %zu\n", pc->GetTrackingData_SP()->size());
    // is sorting necessary?
-   size_t many = pc->GetTrackingData()->size();
+   size_t many = pc->GetTrackingData_SP()->size();
 
    if (many > 1)                                  // there is only one track
    {
@@ -678,22 +668,13 @@ void DecodeTrackingData(Chunk *pc)
       LOG_FMT(LGUY, "  tracking before\n");
 
       // protocol before sort
-      for (size_t track = 0; track < pc->GetTrackingData()->size(); track++)
-      {
-         const TrackList   *A       = pc->GetTrackingData();
-         const TrackNumber B        = A->at(track);
-         size_t            Bfirst   = B.first;
-         char              *Bsecond = B.second;
-
-         LOG_FMT(LGUY, "  %zu, tracking number is %zu\n", track, Bfirst);
-         LOG_FMT(LGUY, "  %zu, rule            is %s\n", track, Bsecond);
-      }
+      protocol_track_SP(pc);
 #endif
 
       if (options::debug_sort_the_tracks())
       {
-         TrackList *A1 = pc->TrackingData();
-         sort(A1->begin(), A1->end(), compareTrack);
+         TrackList_SP *A1 = pc->TrackingData_SP();
+         sort(A1->begin(), A1->end(), compareTrack_SP);
       }
    }
    else
@@ -704,29 +685,20 @@ void DecodeTrackingData(Chunk *pc)
    LOG_FMT(LGUY, "  tracking after\n");
 
    // protocol ( after sort )
-   for (size_t track = 0; track < pc->GetTrackingData()->size(); track++)
-   {
-      const TrackList   *A       = pc->GetTrackingData();
-      const TrackNumber B        = A->at(track);
-      size_t            Bfirst   = B.first;
-      char              *Bsecond = B.second;
-
-      LOG_FMT(LGUY, "  %zu, tracking number is %zu\n", track, Bfirst);
-      LOG_FMT(LGUY, "  %zu, rule            is %s\n", track, Bsecond);
-   }
+   protocol_track_SP(pc);
 #endif
-   char *old_one   = nullptr;
-   bool first_text = true;
-   char tempText[80];
+   char const *old_one   = nullptr;
+   bool       first_text = true;
+   char       tempText[80];
 
    add_text("<a title=\"");
 
-   for (size_t track = 0; track < pc->GetTrackingData()->size(); track++)
+   for (size_t track = 0; track < pc->GetTrackingData_SP()->size(); track++)
    {
-      const TrackList   *A       = pc->GetTrackingData();
-      const TrackNumber B        = A->at(track);
-      size_t            Bfirst   = B.first;
-      char              *Bsecond = B.second;
+      const TrackList_SP   *A       = pc->GetTrackingData_SP();
+      const TrackNumber_SP B        = A->at(track);
+      size_t               Bfirst   = B.first;
+      char                 *Bsecond = B.second;
 
       if (  old_one == nullptr
          || strcmp(old_one, Bsecond) != 0)
@@ -758,7 +730,7 @@ void DecodeTrackingData(Chunk *pc)
    }     // for (size_t track = 0; track < pc->GetTrackingData()->size(); track++)
 
    add_text("\"><font color=\"red\">M</font></a>");
-} // DecodeTrackingData(
+} // DecodeTrackingData
 
 
 void output_text(FILE *pfile)
@@ -774,7 +746,7 @@ void output_text(FILE *pfile)
    cpd.did_newline = true;
    cpd.column      = 1;
 
-   if (cpd.bom)
+   if (cpd.hasBom)
    {
       write_bom();
    }
@@ -836,18 +808,19 @@ void output_text(FILE *pfile)
    for (pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
    {
       char copy[1000];
-      LOG_FMT(LCONTTEXT, "%s(%d): Text() is '%s', type is %s, orig line is %zu, column is %zu, nl is %zu\n",
-              __func__, __LINE__, pc->ElidedText(copy), get_token_name(pc->GetType()), pc->GetOrigLine(), pc->GetColumn(), pc->GetNlCount());
+      LOG_FMT(LCONTTEXT, "%s(%d): text is '%s', type is %s, orig line is %zu, column is %zu, nl is %zu\n",
+              __func__, __LINE__, pc->ElidedText(copy), get_token_name(pc->GetType()), pc->GetOrigLine(),
+              pc->GetColumn(), pc->GetNlCount());
       cpd.output_tab_as_space = false;
 
-      if (  pc->Is(CT_STRING)
+      if (  pc->Is(E_Token::CT_STRING)
          && tracking_is_on)
       {
          // prepare the string for the HTML-output
          LOG_FMT(LCONTTEXT, "%s(%d): STRING\n",
                  __func__, __LINE__);
          size_t  len = pc->Len();
-         UncText u   = pc->Str();
+         UncText u   = pc->Text();
 
          for (size_t idx = 0; idx < len; idx++)
          {
@@ -868,9 +841,9 @@ void output_text(FILE *pfile)
          }
       }
 
-      if (pc->Is(CT_NEWLINE))
+      if (pc->Is(E_Token::CT_NEWLINE))
       {
-         DecodeTrackingData(pc);
+         DecodeTrackingData_SP(pc);
 
          for (size_t cnt = 0; cnt < pc->GetNlCount(); cnt++)
          {
@@ -894,7 +867,7 @@ void output_text(FILE *pfile)
          cpd.did_newline = true;
          cpd.column      = 1;
       }
-      else if (pc->Is(CT_NL_CONT))
+      else if (pc->Is(E_Token::CT_NL_CONT))
       {
          // FIXME: this really shouldn't be done here!
          if (!pc->TestFlags(PCF_WAS_ALIGNED))
@@ -910,9 +883,9 @@ void output_text(FILE *pfile)
             else
             {
                // Try to keep the same relative spacing
-               Chunk *prev = pc->GetPrev();
+               Chunk const *prev = pc->GetPrev();
 
-               if (prev->Is(CT_PP_IGNORE))
+               if (prev->Is(E_Token::CT_PP_IGNORE))
                {
                   /*
                    * Want to completely leave alone PP_IGNORE'd blocks because
@@ -981,7 +954,7 @@ void output_text(FILE *pfile)
          cpd.did_newline = true;
          cpd.column      = 1;
       }
-      else if (pc->Is(CT_COMMENT_MULTI))
+      else if (pc->Is(E_Token::CT_COMMENT_MULTI))
       {
          log_rule_B("cmt_indent_multi");
          log_rule_B("cmt_convert_tab_to_spaces - multi");
@@ -996,8 +969,8 @@ void output_text(FILE *pfile)
             output_comment_multi_simple(pc);
          }
       }
-      else if (  pc->Is(CT_COMMENT_CPP)
-              || pc->Is(CT_COMMENT_CPP_ENDIF))
+      else if (  pc->Is(E_Token::CT_COMMENT_CPP)
+              || pc->Is(E_Token::CT_COMMENT_CPP_ENDIF))
       {
          log_rule_B("cmt_comment_cpp");
          log_rule_B("cmt_convert_tab_to_spaces - comment_cpp");
@@ -1013,8 +986,8 @@ void output_text(FILE *pfile)
          pc                    = output_comment_cpp(pc);
          cpd.output_trailspace = tmp;
       }
-      else if (  pc->Is(CT_COMMENT)
-              || pc->Is(CT_COMMENT_ENDIF))
+      else if (  pc->Is(E_Token::CT_COMMENT)
+              || pc->Is(E_Token::CT_COMMENT_ENDIF))
       {
          log_rule_B("cmt_comment");
          log_rule_B("cmt_convert_tab_to_spaces - comment");
@@ -1022,13 +995,13 @@ void output_text(FILE *pfile)
 
          pc = output_comment_c(pc);
       }
-      else if (  pc->Is(CT_JUNK)
-              || pc->Is(CT_IGNORED))
+      else if (  pc->Is(E_Token::CT_JUNK)
+              || pc->Is(E_Token::CT_IGNORED))
       {
-         LOG_FMT(LOUTIND, "%s(%d): orig line is %zu, orig col is %zu,\npc->Text() >%s<, pc->str.size() is %zu\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), pc->GetStr().size());
+         LOG_FMT(LOUTIND, "%s(%d): orig line is %zu, orig col is %zu,\ntext >%s<, pc->str.size() is %zu\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), pc->GetText().size());
          // do not adjust the column for junk
-         add_text(pc->GetStr(), true);
+         add_text(pc->GetText(), true);
       }
       else if (pc->Len() == 0)
       {
@@ -1039,7 +1012,7 @@ void output_text(FILE *pfile)
       else
       {
          bool allow_tabs;
-         cpd.output_trailspace = (pc->Is(CT_STRING_MULTI));
+         cpd.output_trailspace = (pc->Is(E_Token::CT_STRING_MULTI));
 
          // indent to the 'level' first
          if (cpd.did_newline)
@@ -1055,8 +1028,8 @@ void output_text(FILE *pfile)
                 * FIXME: it would be better to properly set m_columnIndent in
                 * indent_text(), but this hack for '}' and '#' seems to work.
                 */
-               if (  pc->Is(CT_BRACE_CLOSE)
-                  || pc->Is(CT_CASE_COLON)
+               if (  pc->Is(E_Token::CT_BRACE_CLOSE)
+                  || pc->Is(E_Token::CT_CASE_COLON)
                   || pc->IsPreproc())
                {
                   lvlcol = pc->GetColumn();
@@ -1102,11 +1075,11 @@ void output_text(FILE *pfile)
                reindent_line(pc, cpd.column);
             }
             // not the first item on a line
-            Chunk *prev = pc->GetPrev();
+            Chunk const *prev = pc->GetPrev();
             log_rule_B("align_with_tabs");
             allow_tabs = (  options::align_with_tabs()
                          && pc->TestFlags(PCF_WAS_ALIGNED)
-                         && ((prev->GetColumn() + prev->Len() + 1) != pc->GetColumn()));
+                         && ((prev->GetColumnEnd() + 1) != pc->GetColumn()));
 
             log_rule_B("align_keep_tabs");
 
@@ -1121,27 +1094,27 @@ void output_text(FILE *pfile)
 
          if (tracking_is_on) // we use the tracking
          {
-            if (pc->Is(CT_ANGLE_OPEN))
+            if (pc->Is(E_Token::CT_ANGLE_OPEN))
             {
                add_text("&lt;");
             }
-            else if (pc->Is(CT_ANGLE_CLOSE))
+            else if (pc->Is(E_Token::CT_ANGLE_CLOSE))
             {
                add_text("&gt;");
             }
             else
             {
-               add_text(pc->GetStr(), false, pc->Is(CT_STRING));
+               add_text(pc->GetText(), false, pc->Is(E_Token::CT_STRING));
             }
             // insert <here> the HTML code for the tracking
-            DecodeTrackingData(pc);
+            DecodeTrackingData_SP(pc);
          }
          else              // standard output
          {
-            add_text(pc->GetStr(), false, pc->Is(CT_STRING));
+            add_text(pc->GetText(), false, pc->Is(E_Token::CT_STRING));
          }
 
-         if (pc->Is(CT_PP_DEFINE))  // Issue #876
+         if (pc->Is(E_Token::CT_PP_DEFINE))  // Issue #876
          {
             // If true, a <TAB> is inserted after #define.
             log_rule_B("force_tab_after_define");
@@ -1570,15 +1543,15 @@ static void calculate_comment_body_indent(cmt_reflow &cmt, const UncText &str)
 
 
 // TODO: can we use search_next_chunk here?
-static Chunk *get_next_function(Chunk *pc)
+static Chunk const *get_next_function(Chunk const *pc)
 {
    while ((pc = pc->GetNext())->IsNotNullChunk())
    {
-      if (  pc->Is(CT_FUNC_DEF)
-         || pc->Is(CT_FUNC_PROTO)
-         || pc->Is(CT_FUNC_CLASS_DEF)
-         || pc->Is(CT_FUNC_CLASS_PROTO)
-         || pc->Is(CT_OC_MSG_DECL))
+      if (  pc->Is(E_Token::CT_FUNC_DEF)
+         || pc->Is(E_Token::CT_FUNC_PROTO)
+         || pc->Is(E_Token::CT_FUNC_CLASS_DEF)
+         || pc->Is(E_Token::CT_FUNC_CLASS_PROTO)
+         || pc->Is(E_Token::CT_OC_MSG_DECL))
       {
          return(pc);
       }
@@ -1587,27 +1560,27 @@ static Chunk *get_next_function(Chunk *pc)
 }
 
 
-static Chunk *get_next_class(Chunk *pc)
+static Chunk *get_next_class(Chunk const *pc)
 {
-   return(pc->GetNextType(CT_CLASS)->GetNext());
+   return(pc->GetNextType(E_Token::CT_CLASS)->GetNext());
 }
 
 
-static Chunk *get_prev_category(Chunk *pc)
+static Chunk *get_prev_category(Chunk const *pc)
 {
-   return(pc->GetPrevType(CT_OC_CATEGORY));
+   return(pc->GetPrevType(E_Token::CT_OC_CATEGORY));
 }
 
 
-static Chunk *get_next_scope(Chunk *pc)
+static Chunk *get_next_scope(Chunk const *pc)
 {
-   return(pc->GetNextType(CT_OC_SCOPE));
+   return(pc->GetNextType(E_Token::CT_OC_SCOPE));
 }
 
 
-static Chunk *get_prev_oc_class(Chunk *pc)
+static Chunk *get_prev_oc_class(Chunk const *pc)
 {
-   return(pc->GetPrevType(CT_OC_CLASS));
+   return(pc->GetPrevType(E_Token::CT_OC_CLASS));
 }
 
 
@@ -1826,14 +1799,15 @@ static void output_cmt_start(cmt_reflow &cmt, Chunk *pc)
    //        __func__, pc->GetOrigLine(), cmt.brace_col, cmt.base_col, cmt.column, pc->GetOrigCol(),
    //        pc->GetFlags() & (PCF_WAS_ALIGNED | PCF_RIGHT_COMMENT));
 
-   if (  pc->GetParentType() == CT_COMMENT_START
-      || pc->GetParentType() == CT_COMMENT_WHOLE)
+   if (  pc->GetParentType() == E_Token::CT_COMMENT_START
+      || pc->GetParentType() == E_Token::CT_COMMENT_WHOLE)
    {
       log_rule_B("indent_col1_comment");
 
       if (  !options::indent_col1_comment()
          && pc->GetOrigCol() == 1
-         && !pc->TestFlags(PCF_INSERTED))
+         && !pc->TestFlags(PCF_INSERTED)
+         && !pc->TestFlags(PCF_RIGHT_COMMENT_CONT))
       {
          cmt.column    = 1;
          cmt.base_col  = 1;
@@ -1844,8 +1818,8 @@ static void output_cmt_start(cmt_reflow &cmt, Chunk *pc)
    log_rule_B("indent_cmt_with_tabs");
 
    if (  options::indent_cmt_with_tabs()
-      && (  pc->GetParentType() == CT_COMMENT_END
-         || pc->GetParentType() == CT_COMMENT_WHOLE))
+      && (  pc->GetParentType() == E_Token::CT_COMMENT_END
+         || pc->GetParentType() == E_Token::CT_COMMENT_WHOLE))
    {
       cmt.column = align_tab_column(cmt.column - 1);
       // LOG_FMT(LSYS, "%s: line %d, orig:%d new:%d\n",
@@ -1862,15 +1836,15 @@ static void output_cmt_start(cmt_reflow &cmt, Chunk *pc)
 } // output_cmt_start
 
 
-static bool can_combine_comment(Chunk *pc, const cmt_reflow &cmt)
+static bool can_combine_comment(Chunk const *pc, const cmt_reflow &cmt)
 {
    // We can't combine if there is something other than a newline next
-   if (pc->GetParentType() == CT_COMMENT_START)
+   if (pc->GetParentType() == E_Token::CT_COMMENT_START)
    {
       return(false);
    }
    // next is a newline for sure, make sure it is a single newline
-   Chunk *next = pc->GetNext();
+   Chunk const *next = pc->GetNext();
 
    if (  next->IsNotNullChunk()
       && next->GetNlCount() == 1)
@@ -1884,7 +1858,7 @@ static bool can_combine_comment(Chunk *pc, const cmt_reflow &cmt)
             || (  next->GetColumn() == cmt.base_col
                && pc->GetColumn() == cmt.base_col)
             || (  next->GetColumn() > cmt.base_col
-               && pc->GetParentType() == CT_COMMENT_END)))
+               && pc->GetParentType() == E_Token::CT_COMMENT_END)))
       {
          return(true);
       }
@@ -1914,13 +1888,13 @@ static Chunk *output_comment_c(Chunk *first)
 
       bool replace_comment = (  options::cmt_trailing_single_line_c_to_cpp()
                              && first->IsLastChunkOnLine()
-                             && first->Str().at(2) != '*');
+                             && first->Text().at(2) != '*');
 
       if (  replace_comment
          && first->TestFlags(PCF_IN_PREPROC))
       {
          // Do not replace a single line comment if we are inside a #define line
-         if (first->GetPpStart()->GetParentType() == CT_PP_DEFINE)
+         if (first->GetPpStart()->GetParentType() == E_Token::CT_PP_DEFINE)
          {
             replace_comment = false;
          }
@@ -1931,16 +1905,16 @@ static Chunk *output_comment_c(Chunk *first)
          // Transform the comment to CPP and reuse the same logic (issue #4121)
          log_rule_B("cmt_trailing_single_line_c_to_cpp");
 
-         UncText tmp(first->GetStr(), 0, first->Len() - 2);
+         UncText tmp(first->GetText(), 0, first->Len() - 2);
          tmp.at(1) = '/'; // Change '/*' to '//'
          cmt_trim_whitespace(tmp, false);
-         first->Str() = tmp;
+         first->Text() = tmp;
 
          output_comment_cpp(first);
       }
       else
       {
-         add_comment_text(first->GetStr(), cmt, false);
+         add_comment_text(first->GetText(), cmt, false);
       }
       return(first);
    }
@@ -1961,9 +1935,9 @@ static Chunk *output_comment_c(Chunk *first)
 
    while (can_combine_comment(pc, cmt))
    {
-      LOG_FMT(LCONTTEXT, "%s(%d): Text() is '%s'\n",
-              __func__, __LINE__, pc->Text());
-      tmp.set(pc->GetStr(), 2, pc->Len() - 4);
+      LOG_FMT(LCONTTEXT, "%s(%d): text is '%s'\n",
+              __func__, __LINE__, pc->GetLogText());
+      tmp.set(pc->GetText(), 2, pc->Len() - 4);
 
       if (  cpd.last_char == '*'
          && tmp[0] != ' ')                 // Issue #1908
@@ -1975,7 +1949,7 @@ static Chunk *output_comment_c(Chunk *first)
       LOG_FMT(LCONTTEXT, "%s(%d): trim\n", __func__, __LINE__);
       cmt_trim_whitespace(tmp, false);
       LOG_FMT(LCONTTEXT, "%s(%d): add_comment_text(tmp is '%s')\n",
-              __func__, __LINE__, tmp.c_str());
+              __func__, __LINE__, tmp.GetLogText());
       add_comment_text(tmp, cmt, false);
       LOG_FMT(LCONTTEXT, "%s(%d): add_comment_text(newline)\n",
               __func__, __LINE__);
@@ -1983,7 +1957,7 @@ static Chunk *output_comment_c(Chunk *first)
       pc = pc->GetNext();
       pc = pc->GetNext();
    }
-   tmp.set(pc->GetStr(), 2, pc->Len() - 4);
+   tmp.set(pc->GetText(), 2, pc->Len() - 4);
 
    if (  cpd.last_char == '*'
       && tmp[0] == '/')
@@ -2023,7 +1997,7 @@ static Chunk *output_comment_cpp(Chunk *first)
 
    if (options::sp_cmt_cpp_doxygen())  // special treatment for doxygen style comments (treat as unity)
    {
-      const char *sComment = first->Text();
+      const char *sComment = first->GetLogText();
       bool       grouping  = (sComment[2] == '@');
       size_t     brace     = 3;
 
@@ -2058,7 +2032,7 @@ static Chunk *output_comment_cpp(Chunk *first)
 
    if (options::sp_cmt_cpp_qttr())
    {
-      const int c = first->GetStr()[2];
+      const int c = first->GetText()[2];
 
       if (  c == ':'
          || c == '='
@@ -2072,7 +2046,7 @@ static Chunk *output_comment_cpp(Chunk *first)
 
    if (!options::cmt_cpp_to_c())
    {
-      char const *cmt_text = first->GetStr().c_str() + 2;
+      char const *cmt_text = first->GetText().GetLogText() + 2;
       // Add or remove space after the opening of a C++ comment,
       // i.e. '// A' vs. '//A'.
       auto *sp_cmt = &options::sp_cmt_cpp_start;
@@ -2116,15 +2090,15 @@ static Chunk *output_comment_cpp(Chunk *first)
 
       if ((*sp_cmt)() == IARF_IGNORE)
       {
-         add_comment_text(first->GetStr(), cmt, false);
+         add_comment_text(first->GetText(), cmt, false);
       }
       else
       {
          size_t  iLISz = leading.size();
-         UncText tmp(first->GetStr(), 0, iLISz);
+         UncText tmp(first->GetText(), 0, iLISz);
          add_comment_text(tmp, cmt, false);
 
-         tmp.set(first->GetStr(), iLISz, first->Len() - iLISz);
+         tmp.set(first->GetText(), iLISz, first->Len() - iLISz);
 
          // Add or remove space after the opening of a C++ comment,
          // i.e. '// A' vs. '//A'.
@@ -2153,7 +2127,7 @@ static Chunk *output_comment_cpp(Chunk *first)
                   // only with sp_cmt_cpp_start set to 'add' or 'force'
                   bool    sp_cmt_pvs  = options::sp_cmt_cpp_pvs();  // Issue #3919
                   bool    sp_cmt_lint = options::sp_cmt_cpp_lint(); // Issue #3614
-                  UncText temp        = first->GetStr();
+                  UncText temp        = first->GetText();
                   int     PVS         = temp.find("//-V");
                   int     LINT        = temp.find("//lint");
 
@@ -2198,12 +2172,12 @@ static Chunk *output_comment_cpp(Chunk *first)
       // i.e. '// A' vs. '//A'.
       log_rule_B("sp_cmt_cpp_start");
 
-      if (  !unc_isspace(first->GetStr()[2])
+      if (  !unc_isspace(first->GetText()[2])
          && (options::sp_cmt_cpp_start() & IARF_ADD))
       {
          add_char(' ');
       }
-      tmp.set(first->GetStr(), 2, first->Len() - 2);
+      tmp.set(first->GetText(), 2, first->Len() - 2);
       add_comment_text(tmp, cmt, true);
       add_text(" */");
       return(first);
@@ -2225,8 +2199,8 @@ static Chunk *output_comment_cpp(Chunk *first)
 
    while (can_combine_comment(pc, cmt))
    {
-      offs = unc_isspace(pc->GetStr()[2]) ? 1 : 0;
-      tmp.set(pc->GetStr(), 2 + offs, pc->Len() - (2 + offs));
+      offs = unc_isspace(pc->GetText()[2]) ? 1 : 0;
+      tmp.set(pc->GetText(), 2 + offs, pc->Len() - (2 + offs));
 
       if (  cpd.last_char == '*'
          && tmp[0] == '/')
@@ -2237,8 +2211,8 @@ static Chunk *output_comment_cpp(Chunk *first)
       add_comment_text("\n", cmt, false);
       pc = pc->GetNext()->GetNext();
    }
-   offs = unc_isspace(pc->GetStr()[2]) ? 1 : 0;
-   tmp.set(pc->GetStr(), 2 + offs, pc->Len() - (2 + offs));
+   offs = unc_isspace(pc->GetText()[2]) ? 1 : 0;
+   tmp.set(pc->GetText(), 2 + offs, pc->Len() - (2 + offs));
    add_comment_text(tmp, cmt, true);
 
    log_rule_B("cmt_cpp_nl_end");
@@ -2346,7 +2320,7 @@ static void output_comment_multi(Chunk *pc)
 
    char       copy[1000];
 
-   LOG_FMT(LCONTTEXT, "%s(%d): Text() is '%s', type is %s, orig col is %zu, column is %zu\n",
+   LOG_FMT(LCONTTEXT, "%s(%d): text is '%s', type is %s, orig col is %zu, column is %zu\n",
            __func__, __LINE__, pc->ElidedText(copy), get_token_name(pc->GetType()), pc->GetOrigCol(), pc->GetColumn());
 
    output_cmt_start(cmt, pc);
@@ -2356,7 +2330,7 @@ static void output_comment_multi(Chunk *pc)
    size_t cmt_col  = cmt.base_col;
    int    col_diff = pc->GetOrigCol() - cmt.base_col;
 
-   calculate_comment_body_indent(cmt, pc->GetStr());
+   calculate_comment_body_indent(cmt, pc->GetText());
 
    log_rule_B("cmt_indent_multi");
    log_rule_B("cmt_star_cont");
@@ -2364,8 +2338,8 @@ static void output_comment_multi(Chunk *pc)
                    (options::cmt_star_cont() ? "* " : "  ");
    LOG_CONTTEXT();
 
-   std::wstring pc_wstring(pc->GetStr().get().cbegin(),
-                           pc->GetStr().get().cend());
+   std::wstring pc_wstring(pc->GetText().get().cbegin(),
+                           pc->GetText().get().cend());
 
    size_t doxygen_javadoc_param_name_indent    = 0;
    size_t doxygen_javadoc_continuation_indent  = 0;
@@ -2398,19 +2372,19 @@ static void output_comment_multi(Chunk *pc)
     * check for enable/disable processing comment strings that may
     * both be embedded within the same multi-line comment
     */
-   auto disable_processing_cmt_idx = find_disable_processing_comment_marker(pc->GetStr());
-   auto enable_processing_cmt_idx  = find_enable_processing_comment_marker(pc->GetStr());
+   auto disable_processing_cmt_idx = find_disable_processing_comment_marker(pc->GetText());
+   auto enable_processing_cmt_idx  = find_enable_processing_comment_marker(pc->GetText());
 
    while (cmt_idx < pc->Len())
    {
-      int ch = pc->GetStr()[cmt_idx];
+      int ch = pc->GetText()[cmt_idx];
       cmt_idx++;
 
       if (  cmt_idx > static_cast<size_t>(disable_processing_cmt_idx)
          && enable_processing_cmt_idx > disable_processing_cmt_idx)
       {
          auto    length = enable_processing_cmt_idx - disable_processing_cmt_idx;
-         UncText verbatim_text(pc->GetStr(),
+         UncText verbatim_text(pc->GetText(),
                                disable_processing_cmt_idx,
                                length);
 
@@ -2422,9 +2396,9 @@ static void output_comment_multi(Chunk *pc)
           * check for additional enable/disable processing comment strings that may
           * both be embedded within the same multi-line comment
           */
-         disable_processing_cmt_idx = find_disable_processing_comment_marker(pc->GetStr(),
+         disable_processing_cmt_idx = find_disable_processing_comment_marker(pc->GetText(),
                                                                              enable_processing_cmt_idx);
-         enable_processing_cmt_idx = find_enable_processing_comment_marker(pc->GetStr(),
+         enable_processing_cmt_idx = find_enable_processing_comment_marker(pc->GetText(),
                                                                            enable_processing_cmt_idx);
 
          /**
@@ -2440,7 +2414,7 @@ static void output_comment_multi(Chunk *pc)
          ch = '\n';
 
          if (  cmt_idx < pc->Len()
-            && pc->GetStr()[cmt_idx] == '\n')
+            && pc->GetText()[cmt_idx] == '\n')
          {
             cmt_idx++;
          }
@@ -2478,8 +2452,8 @@ static void output_comment_multi(Chunk *pc)
          {
             doxygen_javadoc_indent_align = true;
 
-            std::string match(pc->GetStr().get().cbegin() + start_idx,
-                              pc->GetStr().get().cbegin() + end_idx);
+            std::string match(pc->GetText().get().cbegin() + start_idx,
+                              pc->GetText().get().cbegin() + end_idx);
 
             match.erase(std::remove_if(match.begin(),
                                        match.end(),
@@ -2506,7 +2480,7 @@ static void output_comment_multi(Chunk *pc)
                line.append(' ');
             }
 
-            if (pc->GetStr()[end_idx] == 10)
+            if (pc->GetText()[end_idx] == 10)
             {
                // Issue #4378
                fprintf(stderr, "%s\n", pc->ElidedText(copy));
@@ -2534,14 +2508,14 @@ static void output_comment_multi(Chunk *pc)
 
                while (true)
                {
-                  cmt_idx = eat_line_whitespace(pc->GetStr(),
+                  cmt_idx = eat_line_whitespace(pc->GetText(),
                                                 cmt_idx);
 
                   while (  cmt_idx < pc->Len()
-                        && !unc_isspace(pc->GetStr()[cmt_idx])
-                        && pc->GetStr()[cmt_idx] != ',')
+                        && !unc_isspace(pc->GetText()[cmt_idx])
+                        && pc->GetText()[cmt_idx] != ',')
                   {
-                     line.append(pc->Str()[cmt_idx++]);
+                     line.append(pc->Text()[cmt_idx++]);
                   }
 
                   if (!is_param_tag)
@@ -2551,10 +2525,10 @@ static void output_comment_multi(Chunk *pc)
                   /**
                    * check for the possibility that comma-separated parameter names are present
                    */
-                  cmt_idx = eat_line_whitespace(pc->GetStr(),
+                  cmt_idx = eat_line_whitespace(pc->GetText(),
                                                 cmt_idx);
 
-                  if (pc->GetStr()[cmt_idx] != ',')
+                  if (pc->GetText()[cmt_idx] != ',')
                   {
                      break;
                   }
@@ -2562,7 +2536,7 @@ static void output_comment_multi(Chunk *pc)
                   line.append(", ");
                }
             }
-            cmt_idx = eat_line_whitespace(pc->GetStr(),
+            cmt_idx = eat_line_whitespace(pc->GetText(),
                                           cmt_idx);
             indent = static_cast<int>(doxygen_javadoc_continuation_indent) - static_cast<int>(line.size());
 
@@ -2572,9 +2546,9 @@ static void output_comment_multi(Chunk *pc)
             }
 
             while (  cmt_idx < pc->Len()
-                  && !unc_isspace(pc->GetStr()[cmt_idx]))
+                  && !unc_isspace(pc->GetText()[cmt_idx]))
             {
-               line.append(pc->Str()[cmt_idx++]);
+               line.append(pc->Text()[cmt_idx++]);
             }
             continue;
          }
@@ -2613,17 +2587,17 @@ static void output_comment_multi(Chunk *pc)
 
          for (size_t nxt_idx = cmt_idx;
               (  nxt_idx < pc->Len()
-              && pc->GetStr()[nxt_idx] != '\r'
-              && pc->GetStr()[nxt_idx] != '\n');
+              && pc->GetText()[nxt_idx] != '\r'
+              && pc->GetText()[nxt_idx] != '\n');
               nxt_idx++)
          {
             if (  next_nonempty_line < 0
-               && !unc_isspace(pc->GetStr()[nxt_idx])
-               && pc->GetStr()[nxt_idx] != '*'
+               && !unc_isspace(pc->GetText()[nxt_idx])
+               && pc->GetText()[nxt_idx] != '*'
                && (pc->TestFlags(PCF_IN_PREPROC)
-                   ? (  pc->GetStr()[nxt_idx] != '\\'
-                     || (  pc->GetStr()[nxt_idx + 1] != '\r'
-                        && pc->GetStr()[nxt_idx + 1] != '\n'))
+                   ? (  pc->GetText()[nxt_idx] != '\\'
+                     || (  pc->GetText()[nxt_idx + 1] != '\r'
+                        && pc->GetText()[nxt_idx + 1] != '\n'))
                    : true))
             {
                next_nonempty_line = nxt_idx;  // first non-whitespace char in the next line
@@ -2640,7 +2614,7 @@ static void output_comment_multi(Chunk *pc)
             int cmt_star_indent = 0;
 
             while (  next_nonempty_line > cmt_star_indent
-                  && pc->GetStr()[next_nonempty_line - cmt_star_indent - 1] != '*')
+                  && pc->GetText()[next_nonempty_line - cmt_star_indent - 1] != '*')
             {
                ++cmt_star_indent;
             }
@@ -2682,8 +2656,8 @@ static void output_comment_multi(Chunk *pc)
          {
             std::wstring prev_line(line.get().cbegin(),
                                    line.get().cend());
-            std::wstring next_line(pc->GetStr().get().cbegin() + next_nonempty_line,
-                                   pc->GetStr().get().cend());
+            std::wstring next_line(pc->GetText().get().cbegin() + next_nonempty_line,
+                                   pc->GetText().get().cend());
 
             for (auto &&cmt_reflow_regex_map_entry : cmt_reflow_regex_map)
             {
@@ -2906,7 +2880,7 @@ static void output_comment_multi(Chunk *pc)
 } // output_comment_multi
 
 
-static bool kw_fcn_filename(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_filename(Chunk const *cmt, UncText &out_txt)
 {
    UNUSED(cmt);
    out_txt.append(path_basename(cpd.filename.c_str()));
@@ -2914,16 +2888,16 @@ static bool kw_fcn_filename(Chunk *cmt, UncText &out_txt)
 }
 
 
-static bool kw_fcn_class(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_class(Chunk const *cmt, UncText &out_txt)
 {
    Chunk *tmp = Chunk::NullChunkPtr;
 
    if ((  language_is_set(lang_flag_e::LANG_CPP)
        || language_is_set(lang_flag_e::LANG_OC)))
    {
-      Chunk *fcn = get_next_function(cmt);
+      Chunk const *fcn = get_next_function(cmt);
 
-      if (fcn->Is(CT_OC_MSG_DECL))
+      if (fcn->Is(E_Token::CT_OC_MSG_DECL))
       {
          tmp = get_prev_oc_class(cmt);
       }
@@ -2944,11 +2918,11 @@ static bool kw_fcn_class(Chunk *cmt, UncText &out_txt)
 
    if (tmp->IsNotNullChunk())
    {
-      out_txt.append(tmp->GetStr());
+      out_txt.append(tmp->GetText());
 
       while ((tmp = tmp->GetNext())->IsNotNullChunk())
       {
-         if (tmp->IsNot(CT_DC_MEMBER))
+         if (tmp->IsNot(E_Token::CT_DC_MEMBER))
          {
             break;
          }
@@ -2957,7 +2931,7 @@ static bool kw_fcn_class(Chunk *cmt, UncText &out_txt)
          if (tmp->IsNotNullChunk())
          {
             out_txt.append("::");
-            out_txt.append(tmp->GetStr());
+            out_txt.append(tmp->GetText());
          }
       }
       return(true);
@@ -2966,38 +2940,38 @@ static bool kw_fcn_class(Chunk *cmt, UncText &out_txt)
 } // kw_fcn_class
 
 
-static bool kw_fcn_message(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_message(Chunk const *cmt, UncText &out_txt)
 {
-   Chunk *fcn = get_next_function(cmt);
+   Chunk const *fcn = get_next_function(cmt);
 
    if (fcn->IsNullChunk())
    {
       return(false);
    }
-   out_txt.append(fcn->GetStr());
+   out_txt.append(fcn->GetText());
 
-   Chunk *tmp  = fcn->GetNextNcNnl();
-   Chunk *word = Chunk::NullChunkPtr;
+   Chunk       *tmp  = fcn->GetNextNcNnl();
+   Chunk const *word = Chunk::NullChunkPtr;
 
    while (tmp->IsNotNullChunk())
    {
-      if (  tmp->Is(CT_BRACE_OPEN)
-         || tmp->Is(CT_SEMICOLON))
+      if (  tmp->Is(E_Token::CT_BRACE_OPEN)
+         || tmp->Is(E_Token::CT_SEMICOLON))
       {
          break;
       }
 
-      if (tmp->Is(CT_OC_COLON))
+      if (tmp->Is(E_Token::CT_OC_COLON))
       {
          if (word->IsNotNullChunk())
          {
-            out_txt.append(word->GetStr());
+            out_txt.append(word->GetText());
             word = Chunk::NullChunkPtr;
          }
          out_txt.append(":");
       }
 
-      if (tmp->Is(CT_WORD))
+      if (tmp->Is(E_Token::CT_WORD))
       {
          word = tmp;
       }
@@ -3007,77 +2981,77 @@ static bool kw_fcn_message(Chunk *cmt, UncText &out_txt)
 } // kw_fcn_message
 
 
-static bool kw_fcn_category(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_category(Chunk const *cmt, UncText &out_txt)
 {
-   Chunk *category = get_prev_category(cmt);
+   Chunk const *category = get_prev_category(cmt);
 
    if (category->IsNotNullChunk())
    {
       out_txt.append('(');
-      out_txt.append(category->GetStr());
+      out_txt.append(category->GetText());
       out_txt.append(')');
    }
    return(true);
 } // kw_fcn_category
 
 
-static bool kw_fcn_scope(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_scope(Chunk const *cmt, UncText &out_txt)
 {
-   Chunk *scope = get_next_scope(cmt);
+   Chunk const *scope = get_next_scope(cmt);
 
    if (scope->IsNotNullChunk())
    {
-      out_txt.append(scope->GetStr());
+      out_txt.append(scope->GetText());
       return(true);
    }
    return(false);
 } // kw_fcn_scope
 
 
-static bool kw_fcn_function(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_function(Chunk const *cmt, UncText &out_txt)
 {
-   Chunk *fcn = get_next_function(cmt);
+   Chunk const *fcn = get_next_function(cmt);
 
    if (fcn->IsNotNullChunk())
    {
-      if (fcn->GetParentType() == CT_OPERATOR)
+      if (fcn->GetParentType() == E_Token::CT_OPERATOR)
       {
          out_txt.append("operator ");
       }
 
-      if (fcn->GetPrev()->GetType() == CT_DESTRUCTOR)
+      if (fcn->GetPrev()->GetType() == E_Token::CT_DESTRUCTOR)
       {
          out_txt.append('~');
       }
-      out_txt.append(fcn->GetStr());
+      out_txt.append(fcn->GetText());
       return(true);
    }
    return(false);
 }
 
 
-static bool kw_fcn_javaparam(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_javaparam(Chunk const *cmt, UncText &out_txt)
 {
-   Chunk *fcn = get_next_function(cmt);
+   Chunk const *fcn = get_next_function(cmt);
 
    if (fcn->IsNullChunk())
    {
       return(false);
    }
-   Chunk *fpo;
-   Chunk *fpc;
-   bool  has_param = true;
-   bool  need_nl   = false;
+   Chunk       *fpo;
+   Chunk const *fpc;
+   bool        has_param = true;
+   bool        need_nl   = false;
 
-   if (fcn->Is(CT_OC_MSG_DECL))
+   if (fcn->Is(E_Token::CT_OC_MSG_DECL))
    {
-      Chunk *tmp = fcn->GetNextNcNnl();
+      Chunk const *tmp = fcn->GetNextNcNnl();
       has_param = false;
 
       while (tmp->IsNotNullChunk())
       {
-         if (  tmp->Is(CT_BRACE_OPEN)
-            || tmp->Is(CT_SEMICOLON))
+         if (  tmp->Is(E_Token::CT_BRACE_OPEN)
+            || tmp->Is(E_Token::CT_SEMICOLON))
          {
             break;
          }
@@ -3091,28 +3065,29 @@ static bool kw_fcn_javaparam(Chunk *cmt, UncText &out_txt)
             need_nl = true;
             out_txt.append("@param");
             out_txt.append(" ");
-            out_txt.append(tmp->GetStr());
+            out_txt.append(tmp->GetText());
             out_txt.append(" TODO");
          }
          has_param = false;
 
-         if (tmp->Is(CT_PAREN_CLOSE))
+         if (tmp->Is(E_Token::CT_PAREN_CLOSE))
          {
             has_param = true;
          }
          tmp = tmp->GetNextNcNnl();
       }
-      fpo = fpc = Chunk::NullChunkPtr;
+      fpo = Chunk::NullChunkPtr;
+      fpc = Chunk::NullChunkPtr;
    }
    else
    {
-      fpo = fcn->GetNextType(CT_FPAREN_OPEN, fcn->GetLevel());
+      fpo = fcn->GetNextType(E_Token::CT_FPAREN_OPEN, fcn->GetLevel());
 
       if (fpo->IsNullChunk())
       {
          return(true);
       }
-      fpc = fpo->GetNextType(CT_FPAREN_CLOSE, fcn->GetLevel());
+      fpc = fpo->GetNextType(E_Token::CT_FPAREN_CLOSE, fcn->GetLevel());
 
       if (fpc->IsNullChunk())
       {
@@ -3142,12 +3117,12 @@ static bool kw_fcn_javaparam(Chunk *cmt, UncText &out_txt)
 
    if (has_param)
    {
-      Chunk *prev = Chunk::NullChunkPtr;
+      Chunk const *prev = Chunk::NullChunkPtr;
       tmp = fpo;
 
       while ((tmp = tmp->GetNext())->IsNotNullChunk())
       {
-         if (  tmp->Is(CT_COMMA)
+         if (  tmp->Is(E_Token::CT_COMMA)
             || tmp == fpc)
          {
             if (need_nl)
@@ -3160,7 +3135,7 @@ static bool kw_fcn_javaparam(Chunk *cmt, UncText &out_txt)
             if (prev->IsNotNullChunk())
             {
                out_txt.append(" ");
-               out_txt.append(prev->GetStr());
+               out_txt.append(prev->GetText());
                out_txt.append(" TODO");
             }
             prev = Chunk::NullChunkPtr;
@@ -3171,7 +3146,7 @@ static bool kw_fcn_javaparam(Chunk *cmt, UncText &out_txt)
             }
          }
 
-         if (tmp->Is(CT_WORD))
+         if (tmp->Is(E_Token::CT_WORD))
          {
             prev = tmp;
          }
@@ -3182,8 +3157,8 @@ static bool kw_fcn_javaparam(Chunk *cmt, UncText &out_txt)
 
    // For Objective-C we need to go to the previous chunk
    if (  tmp->IsNotNullChunk()
-      && tmp->GetParentType() == CT_OC_MSG_DECL
-      && tmp->Is(CT_PAREN_CLOSE))
+      && tmp->GetParentType() == E_Token::CT_OC_MSG_DECL
+      && tmp->Is(E_Token::CT_PAREN_CLOSE))
    {
       tmp = tmp->GetPrevNcNnl();
    }
@@ -3201,9 +3176,9 @@ static bool kw_fcn_javaparam(Chunk *cmt, UncText &out_txt)
 } // kw_fcn_javaparam
 
 
-static bool kw_fcn_fclass(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_fclass(Chunk const *cmt, UncText &out_txt)
 {
-   Chunk *fcn = get_next_function(cmt);
+   Chunk const *fcn = get_next_function(cmt);
 
    if (!fcn)
    {
@@ -3213,8 +3188,8 @@ static bool kw_fcn_fclass(Chunk *cmt, UncText &out_txt)
    if (fcn->TestFlags(PCF_IN_CLASS))
    {
       // if inside a class, we need to find to the class name
-      Chunk *tmp = fcn->GetPrevType(CT_BRACE_OPEN, fcn->GetLevel() - 1);
-      tmp = tmp->GetPrevType(CT_CLASS, tmp->GetLevel());
+      Chunk const *tmp = fcn->GetPrevType(E_Token::CT_BRACE_OPEN, fcn->GetLevel() - 1);
+      tmp = tmp->GetPrevType(E_Token::CT_CLASS, tmp->GetLevel());
 
       if (tmp->IsNullChunk())
       {
@@ -3226,7 +3201,7 @@ static bool kw_fcn_fclass(Chunk *cmt, UncText &out_txt)
       }
 
       while (  tmp->IsNotNullChunk()
-            && tmp->GetNextNcNnl()->Is(CT_DC_MEMBER))
+            && tmp->GetNextNcNnl()->Is(E_Token::CT_DC_MEMBER))
       {
          tmp = tmp->GetNextNcNnl();
          tmp = tmp->GetNextNcNnl();
@@ -3234,26 +3209,26 @@ static bool kw_fcn_fclass(Chunk *cmt, UncText &out_txt)
 
       if (tmp->IsNotNullChunk())
       {
-         out_txt.append(tmp->GetStr());
+         out_txt.append(tmp->GetText());
          return(true);
       }
    }
    else
    {
       // if outside a class, we expect "CLASS::METHOD(...)"
-      Chunk *tmp = fcn->GetPrevNcNnl();
+      Chunk const *tmp = fcn->GetPrevNcNnl();
 
-      if (tmp->Is(CT_OPERATOR))
+      if (tmp->Is(E_Token::CT_OPERATOR))
       {
          tmp = tmp->GetPrevNcNnl();
       }
 
       if (  tmp->IsNotNullChunk()
-         && (  tmp->Is(CT_DC_MEMBER)
-            || tmp->Is(CT_MEMBER)))
+         && (  tmp->Is(E_Token::CT_DC_MEMBER)
+            || tmp->Is(E_Token::CT_MEMBER)))
       {
          tmp = tmp->GetPrevNcNnl();
-         out_txt.append(tmp->GetStr());
+         out_txt.append(tmp->GetText());
          return(true);
       }
    }
@@ -3261,7 +3236,7 @@ static bool kw_fcn_fclass(Chunk *cmt, UncText &out_txt)
 } // kw_fcn_fclass
 
 
-static bool kw_fcn_year(Chunk *cmt, UncText &out_txt)
+static bool kw_fcn_year(Chunk const *cmt, UncText &out_txt)
 {
    UNUSED(cmt);
    time_t now = time(nullptr);
@@ -3273,8 +3248,8 @@ static bool kw_fcn_year(Chunk *cmt, UncText &out_txt)
 
 struct kw_subst_t
 {
-   const char *tag;
-   bool       (*func)(Chunk *cmt, UncText &out_txt);
+   char const *tag;
+   bool       (*func)(Chunk const *cmt, UncText &out_txt);
 };
 
 
@@ -3296,7 +3271,7 @@ static void do_kw_subst(Chunk *pc)
 {
    for (const auto &kw : kw_subst_table)
    {
-      int idx = pc->GetStr().find(kw.tag);
+      int idx = pc->GetText().find(kw.tag);
 
       if (idx < 0)
       {
@@ -3310,7 +3285,7 @@ static void do_kw_subst(Chunk *pc)
          // if the replacement contains '\n' we need to fix the lead
          if (tmp_txt.find("\n") >= 0)
          {
-            size_t nl_idx = pc->GetStr().rfind("\n", idx);
+            size_t nl_idx = pc->GetText().rfind("\n", idx);
 
             if (nl_idx > 0)
             {
@@ -3320,14 +3295,14 @@ static void do_kw_subst(Chunk *pc)
                nl_idx++;
 
                while (  (nl_idx < static_cast<size_t>(idx))
-                     && !unc_isalnum(pc->GetStr()[nl_idx]))
+                     && !unc_isalnum(pc->GetText()[nl_idx]))
                {
-                  nl_txt.append(pc->Str()[nl_idx++]);
+                  nl_txt.append(pc->Text()[nl_idx++]);
                }
                tmp_txt.replace("\n", nl_txt);
             }
          }
-         pc->Str().replace(kw.tag, tmp_txt);
+         pc->Text().replace(kw.tag, tmp_txt);
       }
    }
 } // do_kw_subst
@@ -3341,8 +3316,8 @@ static void output_comment_multi_simple(Chunk *pc)
    }
    cmt_reflow cmt;
 
-   LOG_FMT(LCONTTEXT, "%s(%d): Text() is '%s', type is %s, orig col is %zu, column is %zu\n",
-           __func__, __LINE__, pc->Text(), get_token_name(pc->GetType()), pc->GetOrigCol(), pc->GetColumn());
+   LOG_FMT(LCONTTEXT, "%s(%d): text is '%s', type is %s, orig col is %zu, column is %zu\n",
+           __func__, __LINE__, pc->GetLogText(), get_token_name(pc->GetType()), pc->GetOrigCol(), pc->GetColumn());
 
    output_cmt_start(cmt, pc);
 
@@ -3366,8 +3341,8 @@ static void output_comment_multi_simple(Chunk *pc)
     * check for enable/disable processing comment strings that may
     * both be embedded within the same multi-line comment
     */
-   auto    disable_processing_cmt_idx = find_disable_processing_comment_marker(pc->GetStr());
-   auto    enable_processing_cmt_idx  = find_enable_processing_comment_marker(pc->GetStr());
+   auto    disable_processing_cmt_idx = find_disable_processing_comment_marker(pc->GetText());
+   auto    enable_processing_cmt_idx  = find_enable_processing_comment_marker(pc->GetText());
 
    UncText line;
    size_t  line_count  = 0;
@@ -3376,14 +3351,14 @@ static void output_comment_multi_simple(Chunk *pc)
 
    while (cmt_idx < pc->Len())
    {
-      int ch = pc->GetStr()[cmt_idx];
+      int ch = pc->GetText()[cmt_idx];
       cmt_idx++;
 
       if (  cmt_idx > static_cast<size_t>(disable_processing_cmt_idx)
          && enable_processing_cmt_idx > disable_processing_cmt_idx)
       {
          auto    length = enable_processing_cmt_idx - disable_processing_cmt_idx;
-         UncText verbatim_text(pc->GetStr(),
+         UncText verbatim_text(pc->GetText(),
                                disable_processing_cmt_idx,
                                length);
 
@@ -3395,9 +3370,9 @@ static void output_comment_multi_simple(Chunk *pc)
           * check for additional enable/disable processing comment strings that may
           * both be embedded within the same multi-line comment
           */
-         disable_processing_cmt_idx = find_disable_processing_comment_marker(pc->GetStr(),
+         disable_processing_cmt_idx = find_disable_processing_comment_marker(pc->GetText(),
                                                                              enable_processing_cmt_idx);
-         enable_processing_cmt_idx = find_enable_processing_comment_marker(pc->GetStr(),
+         enable_processing_cmt_idx = find_enable_processing_comment_marker(pc->GetText(),
                                                                            enable_processing_cmt_idx);
 
          line.clear();
@@ -3434,14 +3409,14 @@ static void output_comment_multi_simple(Chunk *pc)
          ch = '\n';
 
          if (  (cmt_idx < pc->Len())
-            && (pc->GetStr()[cmt_idx] == '\n'))
+            && (pc->GetText()[cmt_idx] == '\n'))
          {
             cmt_idx++;
          }
       }
-      LOG_FMT(LCONTTEXT, "%s(%d):Line is %s\n", __func__, __LINE__, line.c_str());
+      LOG_FMT(LCONTTEXT, "%s(%d):Line is %s\n", __func__, __LINE__, line.GetLogText());
       line.append(ch);
-      LOG_FMT(LCONTTEXT, "%s(%d):Line is %s\n", __func__, __LINE__, line.c_str());
+      LOG_FMT(LCONTTEXT, "%s(%d):Line is %s\n", __func__, __LINE__, line.GetLogText());
 
       // If we just hit an end of line OR we just hit end-of-comment...
       if (  ch == '\n'
@@ -3494,29 +3469,29 @@ static void generate_if_conditional_as_text(UncText &dst, Chunk *ifdef)
 
    dst.clear();
 
-   for (Chunk *pc = ifdef; pc->IsNotNullChunk(); pc = pc->GetNext())
+   for (Chunk const *pc = ifdef; pc->IsNotNullChunk(); pc = pc->GetNext())
    {
       if (column == -1)
       {
          column = pc->GetColumn();
       }
 
-      if (  pc->Is(CT_NEWLINE)
-         || pc->Is(CT_COMMENT_MULTI)
-         || pc->Is(CT_COMMENT_CPP))
+      if (  pc->Is(E_Token::CT_NEWLINE)
+         || pc->Is(E_Token::CT_COMMENT_MULTI)
+         || pc->Is(E_Token::CT_COMMENT_CPP))
       {
          break;
       }
-      else if (pc->Is(CT_NL_CONT))
+      else if (pc->Is(E_Token::CT_NL_CONT))
       {
          dst   += ' ';
          column = -1;
       }
-      else if (  pc->Is(CT_COMMENT)
-              || pc->Is(CT_COMMENT_EMBED))
+      else if (  pc->Is(E_Token::CT_COMMENT)
+              || pc->Is(E_Token::CT_COMMENT_EMBED))
       {
       }
-      else // if (pc->Is(CT_JUNK)) || else
+      else // if (pc->Is(E_Token::CT_JUNK)) || else
       {
          for (int spacing = pc->GetColumn() - column; spacing > 0; spacing--)
          {
@@ -3524,7 +3499,7 @@ static void generate_if_conditional_as_text(UncText &dst, Chunk *ifdef)
             column++;
          }
 
-         dst.append(pc->GetStr());
+         dst.append(pc->GetText());
          column += pc->Len();
       }
    }
@@ -3533,18 +3508,18 @@ static void generate_if_conditional_as_text(UncText &dst, Chunk *ifdef)
 
 void add_long_preprocessor_conditional_block_comment()
 {
-   Chunk *pp_start = Chunk::NullChunkPtr;
-   Chunk *pp_end   = Chunk::NullChunkPtr;
+   Chunk const *pp_start = Chunk::NullChunkPtr;
+   Chunk const *pp_end   = Chunk::NullChunkPtr;
 
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNextNcNnl())
    {
       // just track the preproc level:
-      if (pc->Is(CT_PREPROC))
+      if (pc->Is(E_Token::CT_PREPROC))
       {
          pp_end = pp_start = pc;
       }
 
-      if (  pc->IsNot(CT_PP_IF)
+      if (  pc->IsNot(E_Token::CT_PP_IF)
          || !pp_start)
       {
          continue;
@@ -3565,7 +3540,7 @@ void add_long_preprocessor_conditional_block_comment()
       while ((tmp = tmp->GetNext())->IsNotNullChunk())
       {
          // just track the preproc level:
-         if (tmp->Is(CT_PREPROC))
+         if (tmp->Is(E_Token::CT_PREPROC))
          {
             pp_end = tmp;
          }
@@ -3575,28 +3550,33 @@ void add_long_preprocessor_conditional_block_comment()
             nl_count += tmp->GetNlCount();
          }
          else if (  pp_end->GetPpLevel() == pp_start->GetPpLevel()
-                 && (  tmp->Is(CT_PP_ENDIF)
-                    || ((br_open->Is(CT_PP_IF)) ? (tmp->Is(CT_PP_ELSE)) : 0)))
+                 && (  tmp->Is(E_Token::CT_PP_ENDIF)
+                    || ((br_open->Is(E_Token::CT_PP_IF)) ? (tmp->Is(E_Token::CT_PP_ELSE)) : 0)))
          {
             br_close = tmp;
 
             LOG_FMT(LPPIF, "found #if / %s section on lines %zu and %zu, new line count=%zu\n",
-                    (tmp->Is(CT_PP_ENDIF) ? "#endif" : "#else"),
+                    (tmp->Is(E_Token::CT_PP_ENDIF) ? "#endif" : "#else"),
                     br_open->GetOrigLine(), br_close->GetOrigLine(), nl_count);
 
             // Found the matching #else or #endif - make sure a newline is next
             tmp = tmp->GetNext();
 
-            LOG_FMT(LPPIF, "next item type %d (is %s)\n",
-                    (tmp ? tmp->GetType() : -1), (tmp ? tmp->IsNewline() ? "newline"
-                                             : tmp->IsComment() ? "comment" : "other" : "---"));
+            if (tmp->IsNullChunk())
+            {
+               LOG_FMT(LPPIF, "next item is the null chunk\n");
+            }
+            else
+            {
+               LOG_FMT(LPPIF, "next item type is %s\n", get_token_name(tmp->GetType()));
+            }
 
             if (  tmp->IsNullChunk()
-               || tmp->Is(CT_NEWLINE)) // tmp->IsNewline())
+               || tmp->Is(E_Token::CT_NEWLINE)) // tmp->IsNewline())
             {
                size_t nl_min;
 
-               if (br_close->Is(CT_PP_ENDIF))
+               if (br_close->Is(E_Token::CT_PP_ENDIF))
                {
                   log_rule_B("mod_add_long_ifdef_endif_comment");
                   nl_min = options::mod_add_long_ifdef_endif_comment();
@@ -3606,7 +3586,7 @@ void add_long_preprocessor_conditional_block_comment()
                   log_rule_B("mod_add_long_ifdef_else_comment");
                   nl_min = options::mod_add_long_ifdef_else_comment();
                }
-               const char *txt = !tmp ? "EOF" : ((tmp->Is(CT_PP_ENDIF)) ? "#endif" : "#else");
+               const char *txt = !tmp ? "EOF" : ((tmp->Is(E_Token::CT_PP_ENDIF)) ? "#endif" : "#else");
                LOG_FMT(LPPIF, "#if / %s section candidate for augmenting when over NL threshold %zu != 0 (new line count=%zu)\n",
                        txt, nl_min, nl_count);
 
@@ -3615,13 +3595,13 @@ void add_long_preprocessor_conditional_block_comment()
                {
                   // determine the added comment style
                   E_Token style = (language_is_set(lang_flag_e::LANG_CPP)) ?
-                                  CT_COMMENT_CPP : CT_COMMENT;
+                                  E_Token::CT_COMMENT_CPP : E_Token::CT_COMMENT;
 
                   UncText str;
                   generate_if_conditional_as_text(str, br_open);
 
                   LOG_FMT(LPPIF, "#if / %s section over threshold %zu (new line count=%zu) --> insert comment after the %s: %s\n",
-                          txt, nl_min, nl_count, txt, str.c_str());
+                          txt, nl_min, nl_count, txt, str.GetLogText());
 
                   // Add a comment after the close brace
                   insert_comment_after(br_close, style, str);
@@ -3629,7 +3609,7 @@ void add_long_preprocessor_conditional_block_comment()
             }
 
             // checks both the #else and #endif for a given level, only then look further in the main loop
-            if (br_close->Is(CT_PP_ENDIF))
+            if (br_close->Is(E_Token::CT_PP_ENDIF))
             {
                break;
             }

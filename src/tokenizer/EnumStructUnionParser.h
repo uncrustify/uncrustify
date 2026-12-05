@@ -44,8 +44,8 @@ public:
 
 private:
    /**
-    * Analyzes all identifiers (marked as CT_WORD) between the starting and
-    * ending chunks and changes CT_WORD to one of CT_TYPE, CT_MACRO_FUNC_CALL,
+    * Analyzes all identifiers (marked as E_Token::CT_WORD) between the starting and
+    * ending chunks and changes E_Token::CT_WORD to one of E_Token::CT_TYPE, E_Token::CT_MACRO_FUNC_CALL,
     * etc. and sets flags (PCF_VAR_1ST, PCF_VAR_1ST_DEF, PCF_VAR_INLINE, etc.)
     * for variable identifiers accordingly. Flags C++ forward declarations as
     * PCF_INCOMPLETE
@@ -63,7 +63,7 @@ private:
    /**
     * Returns true if comma-separated values were detected during parsing
     */
-   bool comma_separated_values_detected() const;
+   //bool comma_separated_values_detected() const;
 
 
    /**
@@ -175,28 +175,28 @@ private:
     * Returns true if the chunk under test represents a potential end chunk past
     * which further parsing is not likely warranted
     */
-   bool is_potential_end_chunk(Chunk *pc) const;
+   bool is_potential_end_chunk(Chunk const *pc) const;
 
 
    /**
     * Returns true if the chunk under test is deemed to be located within a
     * conditional/ternary statement
     */
-   bool is_within_conditional(Chunk *pc) const;
+   bool is_within_conditional(Chunk const *pc) const;
 
 
    /**
     * Returns true if the chunk under test is deemed to be located within an
     * inheritance list
     */
-   bool is_within_inheritance_list(Chunk *pc) const;
+   bool is_within_inheritance_list(Chunk const *pc) const;
 
 
    /**
     * Returns true if the chunk under test is deemed to be located within a
     * where clause
     */
-   bool is_within_where_clause(Chunk *pc) const;
+   bool is_within_where_clause(Chunk const *pc) const;
 
 
    /**
@@ -267,7 +267,7 @@ private:
     * Marks the arguments within a template argument list bounded by the
     * starting and ending chunks
     */
-   void mark_template_args(Chunk *start, Chunk *end) const;
+   void mark_template_args(Chunk *start, Chunk const *end) const;
 
 
    /**

@@ -91,7 +91,7 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
    LOG_FUNC_ENTRY();
 
    LOG_FMT(LAS, "AlignStack::%s(%d): Candidate '%s': orig line %zu, column %zu, type %s, level %zu\n",
-           __func__, __LINE__, start->Text(), start->GetOrigLine(), start->GetColumn(), get_token_name(start->GetType()), start->GetLevel());
+           __func__, __LINE__, start->GetLogText(), start->GetOrigLine(), start->GetColumn(), get_token_name(start->GetType()), start->GetLevel());
    LOG_FMT(LAS, "AlignStack::%s(%d): seqnum %zu m_seqnum %zu\n", __func__, __LINE__, seqnum, m_seqnum);
 
    // Assign a seqnum if needed
@@ -171,7 +171,7 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
    Chunk *prev = start->GetPrev();
 
    while (  prev->IsPointerOperator()
-         || prev->Is(CT_TPAREN_OPEN))
+         || prev->Is(E_Token::CT_TPAREN_OPEN))
    {
       prev = prev->GetPrev();
    }
@@ -203,10 +203,9 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
          tmp_prev = ali->GetPrev();
       }
 
-      if (tmp_prev->Is(CT_TPAREN_OPEN))
+      if (tmp_prev->Is(E_Token::CT_TPAREN_OPEN))
       {
-         ali      = tmp_prev;
-         tmp_prev = ali->GetPrev();
+         ali = tmp_prev;
          // this is correct, even Coverity says:
          // CID 76021 (#1 of 1): Unused value (UNUSED_VALUE)returned_pointer: Assigning value from
          // ali->GetPrev(nav_e::ALL) to prev here, but that stored value is overwritten before it can be used.
@@ -225,9 +224,9 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
       }
    }
    LOG_FMT(LAS, "AlignStack::%s(%3d): 'ref' orig line %zu, orig col %zu, text '%s', level %zu, type %s\n",
-           __func__, __LINE__, ref->GetOrigLine(), ref->GetOrigCol(), ref->Text(), ref->GetLevel(), get_token_name(ref->GetType()));
+           __func__, __LINE__, ref->GetOrigLine(), ref->GetOrigCol(), ref->GetLogText(), ref->GetLevel(), get_token_name(ref->GetType()));
    LOG_FMT(LAS, "AlignStack::%s(%3d): 'ali' orig line %zu, orig col %zu, text '%s', level %zu, type %s\n",
-           __func__, __LINE__, ali->GetOrigLine(), ali->GetOrigCol(), ali->Text(), ali->GetLevel(), get_token_name(ali->GetType()));
+           __func__, __LINE__, ali->GetOrigLine(), ali->GetOrigCol(), ali->GetLogText(), ali->GetLevel(), get_token_name(ali->GetType()));
    log_rule_B("align_keep_extra_space");
 
    // Tighten down the spacing between ref and start
@@ -246,7 +245,7 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
          if (next->IsNotNullChunk())
          {
             LOG_FMT(LAS, "AlignStack::%s(%3d): 'next' orig line %zu, orig col %zu, text '%s', level %zu, type %s\n",
-                    __func__, __LINE__, next->GetOrigLine(), next->GetOrigCol(), next->Text(), next->GetLevel(), get_token_name(next->GetType()));
+                    __func__, __LINE__, next->GetOrigLine(), next->GetOrigCol(), next->GetLogText(), next->GetLevel(), get_token_name(next->GetType()));
             tmp_col += space_col_align(tmp, next);
             LOG_FMT(LAS, "AlignStack::%s(%3d): 'next' column %zu, level %zu, tmp_col %zu\n",
                     __func__, __LINE__, next->GetColumn(), next->GetLevel(), tmp_col);
@@ -281,11 +280,11 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
 
       if (ref != ali)
       {
-         gap = ali->GetColumn() - (ref->GetColumn() + ref->Len());
+         gap = ali->GetColumn() - ref->GetColumnEnd();
       }
-      Chunk *tmp = ali;
+      Chunk const *tmp = ali;
 
-      if (tmp->Is(CT_TPAREN_OPEN))
+      if (tmp->Is(E_Token::CT_TPAREN_OPEN))
       {
          tmp = tmp->GetNext();
       }
@@ -300,7 +299,7 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
             && m_star_style == SS_DANGLE))     // TODO: add m_msref_style
       {
          col_adj = start->GetColumn() - ali->GetColumn();
-         gap     = start->GetColumn() - (ref->GetColumn() + ref->Len());
+         gap     = start->GetColumn() - ref->GetColumnEnd();
       }
       // See if this pushes out the max_col
       const size_t endcol = ali->GetColumn() + col_adj
@@ -313,18 +312,18 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
       m_last_added = 1;
 
       // Issue #2278
-      if (ali->Is(CT_PTR_TYPE))
+      if (ali->Is(E_Token::CT_PTR_TYPE))
       {
          LOG_FMT(LAS, "AlignStack::%s(%d): add [%s][%s]: 'ali' orig line %zu, column %zu, type %s, level %zu\n",
-                 __func__, __LINE__, ali->Text(), start->Text(), ali->GetOrigLine(), ali->GetColumn(), get_token_name(ali->GetType()), ali->GetLevel());
+                 __func__, __LINE__, ali->GetLogText(), start->GetLogText(), ali->GetOrigLine(), ali->GetColumn(), get_token_name(ali->GetType()), ali->GetLevel());
       }
       else
       {
          LOG_FMT(LAS, "AlignStack::%s(%3d): add [%s]: 'ali' orig line %zu, column %zu, type %s, level %zu\n",
-                 __func__, __LINE__, ali->Text(), ali->GetOrigLine(), ali->GetColumn(), get_token_name(ali->GetType()), ali->GetLevel());
+                 __func__, __LINE__, ali->GetLogText(), ali->GetOrigLine(), ali->GetColumn(), get_token_name(ali->GetType()), ali->GetLevel());
       }
       LOG_FMT(LAS, "AlignStack::%s(%3d): 'ali' alignment col_adj %d, ref '%s', endcol %zu\n",
-              __func__, __LINE__, ali->GetAlignData().col_adj, ref->Text(), endcol);
+              __func__, __LINE__, ali->GetAlignData().col_adj, ref->GetLogText(), endcol);
 
       if (m_min_col > endcol)
       {
@@ -411,15 +410,21 @@ void AlignStack::Flush()
    if (Len() == 1)
    {
       // check if we have *one* typedef in the line
-      Chunk *pc   = m_aligned.Get(0)->m_pc;
-      Chunk *temp = pc->GetPrevType(CT_TYPEDEF, pc->GetLevel());
+      Chunk const *pc = m_aligned.Get(0)->m_pc;
 
-      if (temp->IsNotNullChunk())
+      // only a typedef on the same source line matters, so stop at the start
+      // of the line instead of scanning arbitrarily far back
+      for (Chunk const *temp = pc->GetPrev();
+           temp->IsNotNullChunk() && !temp->IsNewline();
+           temp = temp->GetPrev())
       {
-         if (pc->GetOrigLine() == temp->GetOrigLine())
+         if (  temp->Is(E_Token::CT_TYPEDEF)
+            && temp->GetLevel() == pc->GetLevel()
+            && temp->GetOrigLine() == pc->GetOrigLine())
          {
             // reset the gap only for *this* stack
             m_gap = 1;
+            break;
          }
       }
    }
@@ -432,9 +437,9 @@ void AlignStack::Flush()
 
    for (size_t idx = 0; idx < Len(); idx++)
    {
-      Chunk *pc = m_aligned.Get(idx)->m_pc;
-      LOG_FMT(LAS, "AlignStack::%s(%d):   idx is %zu, pc->Text() is '%s', orig line is %zu, orig col is %zu, alignment col_adj is %d\n",
-              __func__, __LINE__, idx, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetAlignData().col_adj);
+      Chunk const *pc = m_aligned.Get(idx)->m_pc;
+      LOG_FMT(LAS, "AlignStack::%s(%d):   idx is %zu, text is '%s', orig line is %zu, orig col is %zu, alignment col_adj is %d\n",
+              __func__, __LINE__, idx, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetAlignData().col_adj);
    }
 
    // Recalculate the max_col - it may have shifted since the last Add()
@@ -448,17 +453,17 @@ void AlignStack::Flush()
 
       if (pc != pc->GetAlignData().ref)
       {
-         gap = pc->GetColumn() - (pc->GetAlignData().ref->GetColumn() + pc->GetAlignData().ref->Len());
+         gap = pc->GetColumn() - pc->GetAlignData().ref->GetColumnEnd();
       }
 
       if (m_star_style == SS_DANGLE)
       {
-         Chunk *tmp = (pc->Is(CT_TPAREN_OPEN)) ? pc->GetNext() : pc;
+         Chunk const *tmp = (pc->Is(E_Token::CT_TPAREN_OPEN)) ? pc->GetNext() : pc;
 
          if (tmp->IsPointerOperator())
          {
             col_adj = pc->GetAlignData().start->GetColumn() - pc->GetColumn();
-            gap     = pc->GetAlignData().start->GetColumn() - (pc->GetAlignData().ref->GetColumn() + pc->GetAlignData().ref->Len());
+            gap     = pc->GetAlignData().start->GetColumn() - pc->GetAlignData().ref->GetColumnEnd();
          }
       }
 
@@ -469,11 +474,11 @@ void AlignStack::Flush()
          {
             size_t start_len = pc->GetAlignData().start->Len();
 
-            if (pc->GetAlignData().start->GetType() == CT_NEG)
+            if (pc->GetAlignData().start->GetType() == E_Token::CT_NEG)
             {
-               Chunk *next = pc->GetAlignData().start->GetNext();
+               Chunk const *next = pc->GetAlignData().start->GetNext();
 
-               if (next->Is(CT_NUMBER))
+               if (next->Is(E_Token::CT_NUMBER))
                {
                   start_len += next->Len();
                }
@@ -505,9 +510,9 @@ void AlignStack::Flush()
 
    for (size_t idx = 0; idx < Len(); idx++)
    {
-      Chunk *pc = m_aligned.Get(idx)->m_pc;
-      LOG_FMT(LAS, "AlignStack::%s(%d):   idx is %zu, pc->Text() is '%s', orig line is %zu, orig col is %zu, alignment col_adj is %d\n",
-              __func__, __LINE__, idx, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetAlignData().col_adj);
+      Chunk const *pc = m_aligned.Get(idx)->m_pc;
+      LOG_FMT(LAS, "AlignStack::%s(%d):   idx is %zu, text is '%s', orig line is %zu, orig col is %zu, alignment col_adj is %d\n",
+              __func__, __LINE__, idx, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetAlignData().col_adj);
    }
 
    const ChunkStack::Entry *ce = nullptr;
@@ -538,12 +543,18 @@ void AlignStack::Flush()
          pc->AlignData().amp_style   = m_amp_style;
          pc->AlignData().star_style  = m_star_style;
       }
+      else
+      {
+         // pc may start an older group (e.g. from a previous loop of the
+         // code_width loop), which this group replaces
+         pc->ResetFlagBits(PCF_ALIGN_START);
+      }
       pc->AlignData().gap  = m_gap;
       pc->AlignData().next = m_aligned.GetChunk(idx + 1);
 
       // Indent the token, taking col_adj into account
-      LOG_FMT(LAS, "AlignStack::%s(%d): orig line is %zu, orig col is %zu, Text() '%s', set to col %zu (adj is %d)\n",
-              __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), tmp_col, pc->GetAlignData().col_adj);
+      LOG_FMT(LAS, "AlignStack::%s(%d): orig line is %zu, orig col is %zu, text '%s', set to col %zu (adj is %d)\n",
+              __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), tmp_col, pc->GetAlignData().col_adj);
       align_to_column(pc, tmp_col);
    }
 
@@ -627,17 +638,17 @@ void AlignStack::Debug()
 
       for (size_t idx = 0; idx < length; idx++)
       {
-         Chunk *pc = m_aligned.Get(idx)->m_pc;
+         Chunk const *pc = m_aligned.Get(idx)->m_pc;
 
-         if (pc->Is(CT_PTR_TYPE))
+         if (pc->Is(E_Token::CT_PTR_TYPE))
          {
             LOG_FMT(LAS, "AlignStack::%s(%d): idx is %zu, [%s][%s]: orig line is %zu, orig col is %zu, type is %s, level is %zu, brace level is %zu\n",
-                    __func__, __LINE__, idx, pc->Text(), pc->GetNext()->Text(), pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->GetLevel(), pc->GetBraceLevel());
+                    __func__, __LINE__, idx, pc->GetLogText(), pc->GetNext()->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->GetLevel(), pc->GetBraceLevel());
          }
          else
          {
             LOG_FMT(LAS, "AlignStack::%s(%d): idx is %zu, [%s]: orig line is %zu, orig col is %zu, type is %s, level is %zu, brace level is %zu\n",
-                    __func__, __LINE__, idx, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->GetLevel(), pc->GetBraceLevel());
+                    __func__, __LINE__, idx, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->GetLevel(), pc->GetBraceLevel());
          }
       }
    }

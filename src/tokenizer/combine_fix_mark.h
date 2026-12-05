@@ -29,16 +29,16 @@ void fix_casts(Chunk *start);
  *
  * @param start  points to the open paren
  */
-void fix_fcn_def_params(Chunk *start);
+void fix_fcn_def_params(Chunk const *start);
 
 
 /**
- * CT_TYPE_CAST follows this pattern:
+ * E_Token::CT_TYPE_CAST follows this pattern:
  * dynamic_cast<...>(...)
  *
  * Mark everything between the <> as a type and set the paren parent
  */
-void fix_type_cast(Chunk *start);
+void fix_type_cast(Chunk const *start);
 
 
 /**
@@ -55,12 +55,12 @@ void fix_type_cast(Chunk *start);
  * typedef <enum/struct/union> [type] [*] type [, [*]type] ;
  * typedef <enum/struct/union> [type] { ... } [*] type [, [*]type] ;
  */
-void fix_typedef(Chunk *start);
+void fix_typedef(Chunk const *start);
 
 
 /**
  * We are on the start of a sequence that could be a variable definition
- *  - FPAREN_OPEN (parent == CT_FOR)
+ *  - FPAREN_OPEN (parent == E_Token::CT_FOR)
  *  - BRACE_OPEN
  *  - SEMICOLON
  */
@@ -73,11 +73,11 @@ void mark_cpp_constructor(Chunk *pc);
 /**
  * Mark all chunks belonging to a C++ lambda expression
  *
- * @param square_open points to a chunk of type CT_SQUARE_OPEN, and the parent type is
- *                    assumed to have already been assigned the value CT_CPP_LAMBDA;
+ * @param square_open points to a chunk of type E_Token::CT_SQUARE_OPEN, and the parent type is
+ *                    assumed to have already been assigned the value E_Token::CT_CPP_LAMBDA;
  *                    under this assumption, the function marks all chunks as PCF_IN_LAMBDA
- *                    until the corresponding closing CT_BRACE_CLOSE (with parent type
- *                    CT_CPP_LAMBDA) is encountered
+ *                    until the corresponding closing E_Token::CT_BRACE_CLOSE (with parent type
+ *                    E_Token::CT_CPP_LAMBDA) is encountered
  */
 void mark_cpp_lambda(Chunk *square_open);
 
@@ -90,19 +90,19 @@ void mark_define_expressions();
 
 
 /**
- * Just mark every CT_WORD until a semicolon as CT_SQL_WORD.
- * Adjust the levels if pc is CT_SQL_BEGIN
+ * Just mark every E_Token::CT_WORD until a semicolon as E_Token::CT_SQL_WORD.
+ * Adjust the levels if pc is E_Token::CT_SQL_BEGIN
  */
-void mark_exec_sql(Chunk *pc);
+void mark_exec_sql(Chunk const *pc);
 
 
 /**
  * Changes the return type to type and set the parent.
  *
  * @param pc           the last chunk of the return type
- * @param parent_type  CT_NONE (no change) or the new parent type
+ * @param parent_type  E_Token::CT_NONE (no change) or the new parent type
  */
-void mark_function_return_type(Chunk *fname, Chunk *start, E_Token parent_type);
+void mark_function_return_type(Chunk const *fname, Chunk *start, E_Token parent_type);
 
 
 /**
@@ -148,7 +148,7 @@ bool mark_function_type(Chunk *pc);
  *  Just hit an assign. Go backwards until we hit an open brace/paren/square or
  * semicolon (TODO: other limiter?) and mark as a LValue.
  */
-void mark_lvalue(Chunk *pc);
+void mark_lvalue(Chunk const *pc);
 
 
 /**
@@ -167,13 +167,13 @@ void mark_struct_union_body(Chunk *start);
  * Or we could be on a variable def if it's followed by a word:
  *   Renderer<rgb32> rend;
  */
-void mark_template_func(Chunk *pc, Chunk *pc_next);
+void mark_template_func(Chunk *pc, Chunk const *pc_next);
 
 
 /**
  * We are on the first word of a variable definition.
  * Mark all the variable names with PCF_VAR_1ST and PCF_VAR_DEF as appropriate.
- * Also mark any '*' encountered as a CT_PTR_TYPE.
+ * Also mark any '*' encountered as a E_Token::CT_PTR_TYPE.
  * Skip over []. Go until a ';' is hit.
  *
  * Example input:

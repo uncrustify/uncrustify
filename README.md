@@ -1,4 +1,3 @@
-[![AppVeyor](https://img.shields.io/appveyor/ci/uncrustify/uncrustify/master.svg?style=flat-square&label=Windows)](https://ci.appveyor.com/project/uncrustify/uncrustify)
 [![Coverage Status](https://coveralls.io/repos/github/uncrustify/uncrustify/badge.svg?branch=master)](https://coveralls.io/github/uncrustify/uncrustify?branch=master)
 <a href="#"><img src="https://img.shields.io/badge/C++-11-blue.svg?style=flat-square"></a>
 [![Conan Center](https://shields.io/conan/v/uncrustify)](https://conan.io/center/uncrustify)
@@ -9,7 +8,7 @@
 A source code beautifier for C, C++, C#, Objective-C, D, Java, Pawn and Vala.
 
 ## Features
-* Highly configurable - 857 configurable options as of version 0.82.0
+* Highly configurable - 919 configurable options as of version 0.84.0
 - <details><summary>add/remove spaces</summary>
 
   - `sp_before_sparen`: _Add or remove space before '(' of 'if', 'for', 'switch', 'while', etc._
@@ -162,7 +161,7 @@ Here are some areas that need attention:
 Firstly take a look at the [CONTRIBUTING.md](https://github.com/uncrustify/uncrustify/blob/master/CONTRIBUTING.md)
 
 Currently we have two continuous integration systems that test your PRs,
-TravisCI and Appveyor.
+TravisCI and Github actions.
 Tested are the test cases, the formatting of the code base and
 the output of the command line options.
 
@@ -216,9 +215,9 @@ The p-file gives you details of the parsing process and indentation.
 The A-file gives you many details about the run itself, where the process is running through,
 which values have the most important variables.
 ```.txt
-tokenize(2351): orig line is 1, orig col is 1, Text() 'class', type is CLASS, orig col_end is 6
-tokenize(2351): orig line is 1, orig col is 7, Text() 'Capteur', type is WORD, orig col_end is 14
-tokenize(2351): orig line is 1, orig col is 15, Text() '{', type is BRACE_OPEN, orig col_end is 16
+tokenize(2351): orig line is 1, orig col is 1, text 'class', type is CLASS, orig col_end is 6
+tokenize(2351): orig line is 1, orig col is 7, text 'Capteur', type is WORD, orig col_end is 14
+tokenize(2351): orig line is 1, orig col is 15, text '{', type is BRACE_OPEN, orig col_end is 16
 ```
 
 You can also dump the parsing information of each formatting step using the 'dump steps' option.
@@ -281,7 +280,7 @@ sp_trailing_ret_t;
 ```
 - Insert the code below to the file src/space.cpp
 ```.cpp
-   if (first->Is(CT_TRAILING_RET_T))
+   if (first->Is(E_Token::CT_TRAILING_RET_T))
    {
       // Add or remove space around trailing return operator '->'.
       log_rule("sp_trailing_ret_t");

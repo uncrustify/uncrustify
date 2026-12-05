@@ -16,7 +16,7 @@ class Chunk;
  * @param start  chunk to start check at
  * @param end    chunk to end check at
  */
-void check_template_arg(Chunk *start, Chunk *end);
+void check_template_arg(Chunk *start, Chunk const *end);
 
 
 /**
@@ -25,11 +25,11 @@ void check_template_arg(Chunk *start, Chunk *end);
  * @param start  chunk to start check at
  * @param end    chunk to end check at
  */
-void check_template_args(Chunk *start, Chunk *end);
+void check_template_args(Chunk *start, Chunk const *end);
 
 
 /**
- * If there is nothing but CT_WORD and CT_MEMBER, then it's probably a
+ * If there is nothing but E_Token::CT_WORD and E_Token::CT_MEMBER, then it's probably a
  * template thingy.  Otherwise, it's likely a comparison.
  *
  * @param start  chunk to start check at
@@ -39,14 +39,14 @@ void check_template(Chunk *start, bool in_type_cast);
 
 /**
  * Convert '>' + '>' into '>>'
- * If we only have a single '>', then change it to CT_COMPARE.
+ * If we only have a single '>', then change it to E_Token::CT_COMPARE.
  *
  * @param pc  chunk to start at
  */
 Chunk *handle_double_angle_close(Chunk *pc);
 
 
-bool invalid_open_angle_template(Chunk *prev);
+bool invalid_open_angle_template(Chunk const *prev);
 
 
 #endif /* TOKENIZER_CHECK_TEMPLATE_H_INCLUDED */

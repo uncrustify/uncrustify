@@ -17,7 +17,7 @@ constexpr static auto LCURRENT = LOCMSG;
 using namespace uncrustify;
 
 
-void align_oc_msg_colon(Chunk *so)
+void align_oc_msg_colon(Chunk const *so)
 {
    LOG_FUNC_ENTRY();
 
@@ -71,15 +71,16 @@ void align_oc_msg_colon(Chunk *so)
       }
       else if (  !did_line
               && (lcnt < span + 1)
-              && pc->Is(CT_OC_COLON))
+              && pc->Is(E_Token::CT_OC_COLON)
+              && !pc->TestFlags(PCF_IN_MACRO_NO_FMT_ARGS))
       {
          has_colon = true;
          cas.Add(pc);
          Chunk *tmp = pc->GetPrev();
 
          if (  tmp->IsNotNullChunk()
-            && (  tmp->Is(CT_OC_MSG_FUNC)
-               || tmp->Is(CT_OC_MSG_NAME)))
+            && (  tmp->Is(E_Token::CT_OC_MSG_FUNC)
+               || tmp->Is(E_Token::CT_OC_MSG_NAME)))
          {
             nas.Add(tmp);
             tmp->SetFlagBits(PCF_DONT_INDENT);
@@ -105,7 +106,7 @@ void align_oc_msg_colon(Chunk *so)
 
       if (tmp->IsNotNullChunk())
       {
-         size_t tlen = tmp->GetStr().size();
+         size_t tlen = tmp->GetText().size();
 
          if (tlen > mlen)
          {
@@ -148,8 +149,8 @@ void align_oc_msg_colon(Chunk *so)
    {
       Chunk chunk;
 
-      chunk.SetType(CT_SPACE);
-      chunk.SetParentType(CT_NONE);
+      chunk.SetType(E_Token::CT_SPACE);
+      chunk.SetParentType(E_Token::CT_NONE);
       chunk.SetOrigLine(longest->GetOrigLine());
       chunk.SetOrigCol(longest->GetOrigCol());
       chunk.SetLevel(longest->GetLevel());
@@ -159,7 +160,7 @@ void align_oc_msg_colon(Chunk *so)
       // start at one since we already indent for the '['
       for (size_t idx = 1; idx < len; idx++)
       {
-         chunk.Str().append(' ');
+         chunk.Text().append(' ');
       }
 
       chunk.CopyAndAddBefore(longest);
@@ -173,10 +174,10 @@ void align_oc_msg_colons()
 {
    LOG_FUNC_ENTRY();
 
-   for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
+   for (Chunk const *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
    {
-      if (  pc->Is(CT_SQUARE_OPEN)
-         && pc->GetParentType() == CT_OC_MSG)
+      if (  pc->Is(E_Token::CT_SQUARE_OPEN)
+         && pc->GetParentType() == E_Token::CT_OC_MSG)
       {
          align_oc_msg_colon(pc);
       }

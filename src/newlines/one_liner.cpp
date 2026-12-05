@@ -22,14 +22,14 @@ using namespace uncrustify;
 constexpr static auto LCURRENT = LNEWLINE;
 
 
-bool is_class_one_liner(Chunk *pc)
+bool is_class_one_liner(Chunk const *pc)
 {
-   if (  (  pc->Is(CT_FUNC_CLASS_DEF)
-         || pc->Is(CT_FUNC_DEF))
+   if (  (  pc->Is(E_Token::CT_FUNC_CLASS_DEF)
+         || pc->Is(E_Token::CT_FUNC_DEF))
       && pc->TestFlags(PCF_IN_CLASS))
    {
       // Find opening brace
-      pc = pc->GetNextType(CT_BRACE_OPEN, pc->GetLevel());
+      pc = pc->GetNextType(E_Token::CT_BRACE_OPEN, pc->GetLevel());
       return(  pc->IsNotNullChunk()
             && pc->TestFlags(PCF_ONE_LINER));
    }
@@ -46,12 +46,12 @@ void nl_create_list_liner(Chunk *brace_open)
    {
       return;
    }
-   Chunk *closing = brace_open->GetNextType(CT_BRACE_CLOSE, brace_open->GetLevel());
-   Chunk *tmp     = brace_open;
+   Chunk       *closing = brace_open->GetNextType(E_Token::CT_BRACE_CLOSE, brace_open->GetLevel());
+   Chunk const *tmp     = brace_open;
 
    do
    {
-      if (tmp->Is(CT_COMMA))
+      if (tmp->Is(E_Token::CT_COMMA))
       {
          return;
       }
@@ -77,7 +77,7 @@ void nl_create_one_liner(Chunk *vbrace_open)
    }
    size_t nl_total = 0;
 
-   while (tmp->IsNot(CT_VBRACE_CLOSE))
+   while (tmp->IsNot(E_Token::CT_VBRACE_CLOSE))
    {
       if (tmp->IsNewline())
       {
@@ -109,19 +109,19 @@ void nl_handle_define(Chunk *pc)
 
    while ((nl = nl->GetNext())->IsNotNullChunk())
    {
-      if (nl->Is(CT_NEWLINE))
+      if (nl->Is(E_Token::CT_NEWLINE))
       {
          return;
       }
 
-      if (  nl->Is(CT_MACRO)
-         || (  nl->Is(CT_FPAREN_CLOSE)
-            && nl->GetParentType() == CT_MACRO_FUNC))
+      if (  nl->Is(E_Token::CT_MACRO)
+         || (  nl->Is(E_Token::CT_FPAREN_CLOSE)
+            && nl->GetParentType() == E_Token::CT_MACRO_FUNC))
       {
          ref = nl;
       }
 
-      if (nl->Is(CT_NL_CONT))
+      if (nl->Is(E_Token::CT_NL_CONT))
       {
          if (ref->IsNotNullChunk())
          {
@@ -158,7 +158,7 @@ bool one_liner_nl_ok(Chunk *pc)
 
    if (br_open->IsBraceClose())
    {
-      br_open = br_open->GetPrevType(br_open->Is(CT_BRACE_CLOSE) ? CT_BRACE_OPEN : CT_VBRACE_OPEN,
+      br_open = br_open->GetPrevType(br_open->Is(E_Token::CT_BRACE_CLOSE) ? E_Token::CT_BRACE_OPEN : E_Token::CT_VBRACE_OPEN,
                                      br_open->GetLevel(), E_Scope::ALL);
    }
    else
@@ -189,7 +189,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_assign_leave_one_liners");
 
       if (  options::nl_assign_leave_one_liners()
-         && pc->GetParentType() == CT_ASSIGN)
+         && pc->GetParentType() == E_Token::CT_ASSIGN)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (assign)\n", __func__, __LINE__);
          return(false);
@@ -197,7 +197,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_enum_leave_one_liners");
 
       if (  options::nl_enum_leave_one_liners()
-         && pc->GetParentType() == CT_ENUM)
+         && pc->GetParentType() == E_Token::CT_ENUM)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (enum)\n", __func__, __LINE__);
          return(false);
@@ -205,7 +205,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_getset_leave_one_liners");
 
       if (  options::nl_getset_leave_one_liners()
-         && pc->GetParentType() == CT_GETSET)
+         && pc->GetParentType() == E_Token::CT_GETSET)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (get/set), a new line may NOT be added\n", __func__, __LINE__);
          return(false);
@@ -214,17 +214,17 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_cs_property_leave_one_liners");
 
       if (  options::nl_cs_property_leave_one_liners()
-         && pc->GetParentType() == CT_CS_PROPERTY)
+         && pc->GetParentType() == E_Token::CT_CS_PROPERTY)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (c# property), a new line may NOT be added\n", __func__, __LINE__);
          return(false);
       }
       log_rule_B("nl_func_leave_one_liners");
-      log_ruleNL("nl_func_leave_one_liners", pc);
+      //log_ruleNL("nl_func_leave_one_liners", pc);
 
       if (  options::nl_func_leave_one_liners()
-         && (  pc->GetParentType() == CT_FUNC_DEF
-            || pc->GetParentType() == CT_FUNC_CLASS_DEF))
+         && (  pc->GetParentType() == E_Token::CT_FUNC_DEF
+            || pc->GetParentType() == E_Token::CT_FUNC_CLASS_DEF))
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (func def)\n", __func__, __LINE__);
          return(false);
@@ -232,7 +232,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_func_leave_one_liners");
 
       if (  options::nl_func_leave_one_liners()
-         && pc->GetParentType() == CT_OC_MSG_DECL)
+         && pc->GetParentType() == E_Token::CT_OC_MSG_DECL)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (method def)\n", __func__, __LINE__);
          return(false);
@@ -240,7 +240,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_cpp_lambda_leave_one_liners");
 
       if (  options::nl_cpp_lambda_leave_one_liners()
-         && ((pc->GetParentType() == CT_CPP_LAMBDA)))
+         && ((pc->GetParentType() == E_Token::CT_CPP_LAMBDA)))
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (lambda)\n", __func__, __LINE__);
          return(false);
@@ -256,9 +256,9 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_if_leave_one_liners");
 
       if (  options::nl_if_leave_one_liners()
-         && (  pc->GetParentType() == CT_IF
-            || pc->GetParentType() == CT_ELSEIF
-            || pc->GetParentType() == CT_ELSE))
+         && (  pc->GetParentType() == E_Token::CT_IF
+            || pc->GetParentType() == E_Token::CT_ELSEIF
+            || pc->GetParentType() == E_Token::CT_ELSE))
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (if/else)\n", __func__, __LINE__);
          return(false);
@@ -266,7 +266,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_while_leave_one_liners");
 
       if (  options::nl_while_leave_one_liners()
-         && pc->GetParentType() == CT_WHILE)
+         && pc->GetParentType() == E_Token::CT_WHILE)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (while)\n", __func__, __LINE__);
          return(false);
@@ -274,7 +274,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_do_leave_one_liners");
 
       if (  options::nl_do_leave_one_liners()
-         && pc->GetParentType() == CT_DO)
+         && pc->GetParentType() == E_Token::CT_DO)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (do)\n", __func__, __LINE__);
          return(false);
@@ -282,7 +282,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_for_leave_one_liners");
 
       if (  options::nl_for_leave_one_liners()
-         && pc->GetParentType() == CT_FOR)
+         && pc->GetParentType() == E_Token::CT_FOR)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (for)\n", __func__, __LINE__);
          return(false);
@@ -290,7 +290,7 @@ bool one_liner_nl_ok(Chunk *pc)
       log_rule_B("nl_namespace_two_to_one_liner - 2");
 
       if (  options::nl_namespace_two_to_one_liner()
-         && pc->GetParentType() == CT_NAMESPACE)
+         && pc->GetParentType() == E_Token::CT_NAMESPACE)
       {
          LOG_FMT(LNL1LINE, "%s(%d): false (namespace)\n", __func__, __LINE__);
          return(false);
@@ -308,8 +308,8 @@ void undo_one_liner(Chunk *pc)
    if (  pc->IsNotNullChunk()
       && pc->TestFlags(PCF_ONE_LINER))
    {
-      LOG_FMT(LNL1LINE, "%s(%d): pc->Text() '%s', orig line is %zu, orig col is %zu",
-              __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+      LOG_FMT(LNL1LINE, "%s(%d): text '%s', orig line is %zu, orig col is %zu",
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
       pc->ResetFlagBits(PCF_ONE_LINER);
 
       // scan backward
@@ -320,12 +320,12 @@ void undo_one_liner(Chunk *pc)
       {
          if (!tmp->TestFlags(PCF_ONE_LINER))
          {
-            LOG_FMT(LNL1LINE, "%s(%d): tmp->Text() '%s', orig line is %zu, orig col is %zu, --> break\n",
-                    __func__, __LINE__, tmp->Text(), tmp->GetOrigLine(), tmp->GetOrigCol());
+            LOG_FMT(LNL1LINE, "%s(%d): tmp->text '%s', orig line is %zu, orig col is %zu, --> break\n",
+                    __func__, __LINE__, tmp->GetLogText(), tmp->GetOrigLine(), tmp->GetOrigCol());
             break;
          }
-         LOG_FMT(LNL1LINE, "%s(%d): clear for tmp->Text() '%s', orig line is %zu, orig col is %zu",
-                 __func__, __LINE__, tmp->Text(), tmp->GetOrigLine(), tmp->GetOrigCol());
+         LOG_FMT(LNL1LINE, "%s(%d): clear for tmp->text '%s', orig line is %zu, orig col is %zu",
+                 __func__, __LINE__, tmp->GetLogText(), tmp->GetOrigLine(), tmp->GetOrigCol());
          tmp->ResetFlagBits(PCF_ONE_LINER);
       }
       // scan forward
@@ -337,12 +337,12 @@ void undo_one_liner(Chunk *pc)
       {
          if (!tmp->TestFlags(PCF_ONE_LINER))
          {
-            LOG_FMT(LNL1LINE, "%s(%d): tmp->Text() '%s', orig line is %zu, orig col is %zu, --> break\n",
-                    __func__, __LINE__, tmp->Text(), tmp->GetOrigLine(), tmp->GetOrigCol());
+            LOG_FMT(LNL1LINE, "%s(%d): tmp->text '%s', orig line is %zu, orig col is %zu, --> break\n",
+                    __func__, __LINE__, tmp->GetLogText(), tmp->GetOrigLine(), tmp->GetOrigCol());
             break;
          }
-         LOG_FMT(LNL1LINE, "%s(%d): clear for tmp->Text() '%s', orig line is %zu, orig col is %zu",
-                 __func__, __LINE__, tmp->Text(), tmp->GetOrigLine(), tmp->GetOrigCol());
+         LOG_FMT(LNL1LINE, "%s(%d): clear for tmp->text '%s', orig line is %zu, orig col is %zu",
+                 __func__, __LINE__, tmp->GetLogText(), tmp->GetOrigLine(), tmp->GetOrigCol());
          tmp->ResetFlagBits(PCF_ONE_LINER);
       }
       LOG_FMT(LNL1LINE, "\n");
@@ -354,7 +354,7 @@ bool nl_collapse_braced_one_liner(Chunk *br_open)
 {
    LOG_FUNC_ENTRY();
 
-   if (!br_open->Is(CT_BRACE_OPEN))
+   if (!br_open->Is(E_Token::CT_BRACE_OPEN))
    {
       return(false);
    }
@@ -372,26 +372,26 @@ bool nl_collapse_braced_one_liner(Chunk *br_open)
       return(false);
    }
    // Count top-level statements inside the block
-   size_t stmt_count  = 0;
-   size_t brace_depth = 0;
-   size_t paren_depth = 0;
-   Chunk  *tmp        = br_open;
+   size_t      stmt_count  = 0;
+   size_t      brace_depth = 0;
+   size_t      paren_depth = 0;
+   Chunk const *tmp        = br_open;
 
    while ((tmp = tmp->GetNext()) != br_close)
    {
-      if (tmp->Is(CT_BRACE_OPEN))
+      if (tmp->Is(E_Token::CT_BRACE_OPEN))
       {
          brace_depth++;
       }
-      else if (tmp->Is(CT_BRACE_CLOSE))
+      else if (tmp->Is(E_Token::CT_BRACE_CLOSE))
       {
          brace_depth--;
       }
-      else if (tmp->Is(CT_PAREN_OPEN) || tmp->Is(CT_SPAREN_OPEN) || tmp->Is(CT_FPAREN_OPEN))
+      else if (tmp->Is(E_Token::CT_PAREN_OPEN) || tmp->Is(E_Token::CT_SPAREN_OPEN) || tmp->Is(E_Token::CT_FPAREN_OPEN))
       {
          paren_depth++;
       }
-      else if (tmp->Is(CT_PAREN_CLOSE) || tmp->Is(CT_SPAREN_CLOSE) || tmp->Is(CT_FPAREN_CLOSE))
+      else if (tmp->Is(E_Token::CT_PAREN_CLOSE) || tmp->Is(E_Token::CT_SPAREN_CLOSE) || tmp->Is(E_Token::CT_FPAREN_CLOSE))
       {
          paren_depth--;
       }
@@ -403,12 +403,12 @@ bool nl_collapse_braced_one_liner(Chunk *br_open)
 
       if (  brace_depth == 0
          && paren_depth == 0
-         && (  tmp->Is(CT_SEMICOLON)
-            || tmp->Is(CT_IF)
-            || tmp->Is(CT_FOR)
-            || tmp->Is(CT_WHILE)
-            || tmp->Is(CT_DO)
-            || tmp->Is(CT_SWITCH)))
+         && (  tmp->Is(E_Token::CT_SEMICOLON)
+            || tmp->Is(E_Token::CT_IF)
+            || tmp->Is(E_Token::CT_FOR)
+            || tmp->Is(E_Token::CT_WHILE)
+            || tmp->Is(E_Token::CT_DO)
+            || tmp->Is(E_Token::CT_SWITCH)))
       {
          stmt_count++;
       }
@@ -430,7 +430,7 @@ bool nl_collapse_braced_one_liner(Chunk *br_open)
    newline_del_between(before_brace, br_close);
 
    // Also remove newlines between br_close and anything after (for proper spacing)
-   Chunk *after_close = br_close->GetNext();
+   Chunk const *after_close = br_close->GetNext();
 
    if (  after_close->IsNotNullChunk()
       && after_close->IsNewline())

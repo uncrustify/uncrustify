@@ -45,7 +45,7 @@ static const char *DOC_TEXT_END = R"___(
 #       `set BOOL __AND__ __OR__`
 #
 #     tokenTypes are defined in src/token_enum.h, use them without the
-#     'CT_' prefix: 'CT_BOOL' => 'BOOL'
+#     'E_Token::CT_' prefix: 'E_Token::CT_BOOL' => 'BOOL'
 #
 #
 # - Token(s) can be treated as type(s) with the 'type' option.
@@ -569,7 +569,7 @@ bool read_enum(const char *in, Option<T> &out)
          out.warnIncompatibleReference(opt);
          return(false);
       }
-      auto &topt = *static_cast<const Option<T> *>(opt);
+      const auto &topt = *static_cast<const Option<T> *>(opt);
       out.m_val = topt();
       return(true);
    }
@@ -1011,34 +1011,34 @@ void process_option_line(const std::string &config_line, const char *filename,
    {
       for (size_t i = 1; i < args.size(); ++i)
       {
-         add_keyword(args[i], CT_TYPE);
+         add_keyword(args[i], E_Token::CT_TYPE);
       }
    }
    else if (cmd == "macro-open")
    {
-      add_keyword(args[1], CT_MACRO_OPEN);
+      add_keyword(args[1], E_Token::CT_MACRO_OPEN);
    }
    else if (cmd == "macro-close")
    {
-      add_keyword(args[1], CT_MACRO_CLOSE);
+      add_keyword(args[1], E_Token::CT_MACRO_CLOSE);
    }
    else if (cmd == "macro-else")
    {
-      add_keyword(args[1], CT_MACRO_ELSE);
+      add_keyword(args[1], E_Token::CT_MACRO_ELSE);
    }
    else if (cmd == "macro-no-indent")
    {
-      add_keyword(args[1], CT_MACRO_NO_INDENT);
+      add_keyword(args[1], E_Token::CT_MACRO_NO_INDENT);
    }
    else if (cmd == "macro-no-format-args")
    {
-      add_keyword(args[1], CT_MACRO_NO_FMT_ARGS);
+      add_keyword(args[1], E_Token::CT_MACRO_NO_FMT_ARGS);
    }
    else if (cmd == "set")
    {
       const auto token = find_token_name(args[1].c_str());
 
-      if (token != CT_NONE)
+      if (token != E_Token::CT_NONE)
       {
          LOG_FMT(LNOTE, "%s:%d set '%s':",
                  filename, cpd.line_number, args[1].c_str());
@@ -1074,7 +1074,7 @@ void process_option_line(const std::string &config_line, const char *filename,
          UncText ut = std::string{ filename };
          ut.resize(static_cast<unsigned>(path_dirname_len(filename)));
          ut.append(include_path);
-         UNUSED(load_option_file(ut.c_str(), compat_level));
+         UNUSED(load_option_file(ut.GetLogText(), compat_level));
       }
       else
       {
@@ -1229,11 +1229,10 @@ bool load_option_file(const char *filename, int compat_level)
    {
       // check all characters of the line
       size_t howmany = line.length();
-      int    ch;
 
       for (size_t n = 0; n < howmany; n++)
       {
-         ch = line[n];
+         int ch = line[n];
 
          // do not check characters in comment part of line
          if ('#' == ch)
@@ -1294,7 +1293,7 @@ void save_option_file(FILE *pfile, bool with_doc, bool minimal)
    {
       bool first = true;
 
-      for (auto *option : og.options)
+      for (auto const *option : og.options)
       {
          const auto val = option->str();
 
@@ -1341,7 +1340,36 @@ void save_option_file(FILE *pfile, bool with_doc, bool minimal)
 
          if (option->type() == OT_STRING)
          {
-            fprintf(pfile, "\"%s\"", val.c_str());
+            size_t to_be_escaped = 0;
+
+            for (const char c : val)
+            {
+               if (c == '"' || c == '\\')
+               {
+                  ++to_be_escaped;
+               }
+            }
+
+            if (to_be_escaped == 0)
+            {
+               fprintf(pfile, "\"%s\"", val.c_str());
+            }
+            else
+            {
+               std::string escaped;
+               escaped.reserve(val.length() + to_be_escaped);
+
+               for (const char c : val)
+               {
+                  if (c == '"' || c == '\\')
+                  {
+                     escaped.push_back('\\');
+                  }
+                  escaped.push_back(c);
+               }
+
+               fprintf(pfile, "\"%s\"", escaped.c_str());
+            }
          }
          else
          {

@@ -193,6 +193,7 @@
 30163  cpp/Issue_4220.cfg                                   cpp/Issue_4220.cpp
 30164  cpp/Issue_3120.cfg                                   cpp/Issue_3120.cpp
 30165  cpp/Issue_3259.cfg                                   cpp/Issue_3259.h
+30174  cpp/Issue_4816.cfg                                   cpp/Issue_4816.cpp
 30166  cpp/sp_func_call_user_inside_rparen.cfg              cpp/sp_func_call_user_inside_rparen.cpp
 30167  cpp/nl_inside_empty_func.cfg                         cpp/nl_inside_empty_func.cpp
 30168  cpp/nl_comment_func_def.cfg                          cpp/nl_comment_func_def.cpp
@@ -201,6 +202,7 @@
 30170  common/empty.cfg                                     cpp/Issue_4539.cpp
 30171  cpp/Issue_4556.cfg                                   cpp/Issue_4556.cpp
 30172  cpp/Issue_4593.cfg                                   cpp/Issue_4593.cpp
+30173  cpp/Issue_4556_safe.cfg                              cpp/Issue_4556_safe.cpp
 
 30200  cpp/bug_1862.cfg                                     cpp/bug_1862.cpp
 30201  cpp/cmt_indent-1.cfg                                 cpp/cmt_indent.cpp
@@ -580,6 +582,8 @@
 31402  cpp/sp_assign_default.cfg                            cpp/trailing_return.cpp
 31403  cpp/sp_trailing_return_byref_ptr-left.cfg            cpp/trailing_return_byref_ptr.cpp
 31404  cpp/sp_trailing_return_byref_ptr-right.cfg           cpp/trailing_return_byref_ptr.cpp
+31405  cpp/sp_trailing_return_byref_ptr-left.cfg            cpp/trailing_return_qualified_byref.cpp
+31406  cpp/sp_trailing_return_byref_ptr-right.cfg           cpp/trailing_return_qualified_byref.cpp
 
 31450  cpp/indent_paren_close_0.cfg                         cpp/indent_func_alias_prototype.cpp
 31451  cpp/indent_paren_close_1.cfg                         cpp/indent_func_alias_prototype.cpp
@@ -616,6 +620,7 @@
 31614  cpp/Issue_3309-i.cfg                                 cpp/Issue_3309.cpp
 31615  cpp/Issue_3309-f.cfg                                 cpp/Issue_3309.cpp
 31616  cpp/Issue_3309-r.cfg                                 cpp/Issue_3309.cpp
+31617  common/empty.cfg                                     cpp/Issue_4683.cpp
 
 31620  common/sp_after_type-f.cfg                           cpp/sp_after_type.cpp
 31621  cpp/sp_after_type-i.cfg                              cpp/sp_after_type.cpp
@@ -640,6 +645,8 @@
 31639  cpp/sp_between_ptr_ref-r.cfg                         cpp/misc2.cpp
 31640  cpp/sp_between_ptr_ref-f.cfg                         cpp/misc2.cpp
 31641  cpp/sp_between_ptr_ref-i.cfg                         cpp/misc2.cpp
+31642  common/sp_compare-f.cfg                              cpp/call_operator_template.cpp
+31643  cpp/templates-r.cfg                                  cpp/call_operator_template.cpp
 
 31660  cpp/var_def_blks-1.cfg                               cpp/issue_1919.cpp
 31661  cpp/Issue_3097.cfg                                   cpp/Issue_3097.cpp
@@ -772,6 +779,12 @@
 33079  cpp/multi_line_9.cfg                                 cpp/multi_line.cpp
 
 33080  cpp/multi_line_10.cfg                                cpp/multi_line.cpp
+
+# the aligners and the indentation must see the final columns of the lines split by code_width
+35106  cpp/code_width_reindent-1.cfg                        cpp/code_width_reindent_assign.cpp
+35107  cpp/code_width_reindent-2.cfg                        cpp/code_width_reindent_one_liner.cpp
+35108  cpp/code_width_reindent-3.cfg                        cpp/code_width_reindent_assign.cpp
+
 33081  common/space_indent_columns-4.cfg                    cpp/bug_i_552.cpp
 33082  common/empty.cfg                                     cpp/namespace_namespace.cpp
 33083  cpp/bug_i_359.cfg                                    cpp/bug_i_359.cpp
@@ -947,6 +960,12 @@
 34210  common/empty.cfg                                     cpp/override_virtual.cpp
 34211  cpp/anonymous_enum.cfg                               cpp/anonymous_enum.cpp
 34212  cpp/mod_add_long_class_closebrace_comment.cfg        cpp/func_class.h
+
+# trailing comment of a re-indented line
+34213  common/empty.cfg                                     cpp/reindent_trailing_cmt.cpp
+34214  common/reindent_trailing_cmt-1.cfg                   cpp/reindent_trailing_cmt.cpp
+34215  common/reindent_trailing_cmt-2.cfg                   cpp/reindent_trailing_cmt.cpp
+34216  common/reindent_trailing_cmt-3.cfg                   cpp/reindent_trailing_cmt.cpp
 
 34250  common/empty.cfg                                     cpp/bug_1607.cpp
 34251  cpp/bug_1649.cfg                                     cpp/bug_1649.cpp
@@ -1205,91 +1224,91 @@
 34719  cpp/pos_shift_trail_force.cfg                        cpp/pos_shift.cpp
 
 # Tests for skipping empty lines in class span
-34720  cpp/align_var_class_span_num_empty_lines-1.cfg        cpp/align_var_class_span_num_empty_lines.cpp
-34721  cpp/align_var_class_span_num_empty_lines-2.cfg        cpp/align_var_class_span_num_empty_lines.cpp
-34722  cpp/align_var_class_span_num_empty_lines-3.cfg        cpp/align_var_class_span_num_empty_lines.cpp
+34720  cpp/align_var_class_span_num_empty_lines-1.cfg       cpp/align_var_class_span_num_empty_lines.cpp
+34721  cpp/align_var_class_span_num_empty_lines-2.cfg       cpp/align_var_class_span_num_empty_lines.cpp
+34722  cpp/align_var_class_span_num_empty_lines-3.cfg       cpp/align_var_class_span_num_empty_lines.cpp
 
 # Tests for skipping comment lines in class span
-34723  cpp/align_var_class_span_num_cmt_lines-1.cfg          cpp/align_var_class_span_num_cmt_lines.cpp
-34724  cpp/align_var_class_span_num_cmt_lines-2.cfg          cpp/align_var_class_span_num_cmt_lines.cpp
-34725  cpp/align_var_class_span_num_cmt_lines-3.cfg          cpp/align_var_class_span_num_cmt_lines.cpp
+34723  cpp/align_var_class_span_num_cmt_lines-1.cfg         cpp/align_var_class_span_num_cmt_lines.cpp
+34724  cpp/align_var_class_span_num_cmt_lines-2.cfg         cpp/align_var_class_span_num_cmt_lines.cpp
+34725  cpp/align_var_class_span_num_cmt_lines-3.cfg         cpp/align_var_class_span_num_cmt_lines.cpp
 
 # Tests for skipping preprocessor lines in class span
-34726  cpp/align_var_class_span_num_pp_lines-1.cfg           cpp/align_var_class_span_num_pp_lines.cpp
-34727  cpp/align_var_class_span_num_pp_lines-2.cfg           cpp/align_var_class_span_num_pp_lines.cpp
-34728  cpp/align_var_class_span_num_pp_lines-3.cfg           cpp/align_var_class_span_num_pp_lines.cpp
+34726  cpp/align_var_class_span_num_pp_lines-1.cfg          cpp/align_var_class_span_num_pp_lines.cpp
+34727  cpp/align_var_class_span_num_pp_lines-2.cfg          cpp/align_var_class_span_num_pp_lines.cpp
+34728  cpp/align_var_class_span_num_pp_lines-3.cfg          cpp/align_var_class_span_num_pp_lines.cpp
 
 # Tests for skipping mixed types of empty/comment/preprocessor lines in class span
-34729  cpp/align_var_class_span_num_mixed-1.cfg              cpp/align_var_class_span_num_mixed.cpp
-34730  cpp/align_var_class_span_num_mixed-2.cfg              cpp/align_var_class_span_num_mixed.cpp
-34731  cpp/align_var_class_span_num_mixed-3.cfg              cpp/align_var_class_span_num_mixed.cpp
-34732  cpp/align_var_class_span_num_mixed-4.cfg              cpp/align_var_class_span_num_mixed.cpp
-34733  cpp/align_var_class_span_num_mixed-5.cfg              cpp/align_var_class_span_num_mixed.cpp
+34729  cpp/align_var_class_span_num_mixed-1.cfg             cpp/align_var_class_span_num_mixed.cpp
+34730  cpp/align_var_class_span_num_mixed-2.cfg             cpp/align_var_class_span_num_mixed.cpp
+34731  cpp/align_var_class_span_num_mixed-3.cfg             cpp/align_var_class_span_num_mixed.cpp
+34732  cpp/align_var_class_span_num_mixed-4.cfg             cpp/align_var_class_span_num_mixed.cpp
+34733  cpp/align_var_class_span_num_mixed-5.cfg             cpp/align_var_class_span_num_mixed.cpp
 
 # align_var_def_span_num_* tests (local variables in methods)
-34734  cpp/align_var_def_span_num_empty_lines-1.cfg          cpp/align_var_def_span_num_empty_lines.cpp
-34735  cpp/align_var_def_span_num_empty_lines-2.cfg          cpp/align_var_def_span_num_empty_lines.cpp
-34736  cpp/align_var_def_span_num_empty_lines-3.cfg          cpp/align_var_def_span_num_empty_lines.cpp
-34737  cpp/align_var_def_span_num_cmt_lines-1.cfg            cpp/align_var_def_span_num_cmt_lines.cpp
-34738  cpp/align_var_def_span_num_cmt_lines-2.cfg            cpp/align_var_def_span_num_cmt_lines.cpp
-34739  cpp/align_var_def_span_num_cmt_lines-3.cfg            cpp/align_var_def_span_num_cmt_lines.cpp
-34740  cpp/align_var_def_span_num_pp_lines-1.cfg             cpp/align_var_def_span_num_pp_lines.cpp
-34741  cpp/align_var_def_span_num_pp_lines-2.cfg             cpp/align_var_def_span_num_pp_lines.cpp
-34742  cpp/align_var_def_span_num_pp_lines-3.cfg             cpp/align_var_def_span_num_pp_lines.cpp
-34743  cpp/align_var_def_span_num_mixed-1.cfg                cpp/align_var_def_span_num_mixed.cpp
-34744  cpp/align_var_def_span_num_mixed-2.cfg                cpp/align_var_def_span_num_mixed.cpp
-34745  cpp/align_var_def_span_num_mixed-3.cfg                cpp/align_var_def_span_num_mixed.cpp
-34746  cpp/align_var_def_span_num_mixed-4.cfg                cpp/align_var_def_span_num_mixed.cpp
-34747  cpp/align_var_def_span_num_mixed-5.cfg                cpp/align_var_def_span_num_mixed.cpp
+34734  common/align_var_def_span_num_empty_lines-1.cfg      cpp/align_var_def_span_num_empty_lines.cpp
+34735  common/align_var_def_span_num_empty_lines-2.cfg      cpp/align_var_def_span_num_empty_lines.cpp
+34736  common/align_var_def_span_num_empty_lines-3.cfg      cpp/align_var_def_span_num_empty_lines.cpp
+34737  common/align_var_def_span_num_cmt_lines-1.cfg        cpp/align_var_def_span_num_cmt_lines.cpp
+34738  common/align_var_def_span_num_cmt_lines-2.cfg        cpp/align_var_def_span_num_cmt_lines.cpp
+34739  common/align_var_def_span_num_cmt_lines-3.cfg        cpp/align_var_def_span_num_cmt_lines.cpp
+34740  common/align_var_def_span_num_pp_lines-1.cfg         cpp/align_var_def_span_num_pp_lines.cpp
+34741  common/align_var_def_span_num_pp_lines-2.cfg         cpp/align_var_def_span_num_pp_lines.cpp
+34742  common/align_var_def_span_num_pp_lines-3.cfg         cpp/align_var_def_span_num_pp_lines.cpp
+34743  common/align_var_def_span_num_mixed-1.cfg            cpp/align_var_def_span_num_mixed.cpp
+34744  common/align_var_def_span_num_mixed-2.cfg            cpp/align_var_def_span_num_mixed.cpp
+34745  common/align_var_def_span_num_mixed-3.cfg            cpp/align_var_def_span_num_mixed.cpp
+34746  common/align_var_def_span_num_mixed-4.cfg            cpp/align_var_def_span_num_mixed.cpp
+34747  common/align_var_def_span_num_mixed-5.cfg            cpp/align_var_def_span_num_mixed.cpp
 
 # Tests for skipping with span=2 and mixed types of empty/comment/preprocessor lines in in methods
-34748  cpp/align_var_def_span_num_mixed-6.cfg                cpp/align_var_def_span_num_mixed.cpp
-34749  cpp/align_var_def_span_num_mixed-7.cfg                cpp/align_var_def_span_num_mixed.cpp
-34750  cpp/align_var_def_span_num_mixed-8.cfg                cpp/align_var_def_span_num_mixed.cpp
-34751  cpp/align_var_def_span_num_mixed-9.cfg                cpp/align_var_def_span_num_mixed.cpp
-34752  cpp/align_var_def_span_num_mixed-10.cfg               cpp/align_var_def_span_num_mixed.cpp
+34748  cpp/align_var_def_span_num_mixed-6.cfg               cpp/align_var_def_span_num_mixed.cpp
+34749  cpp/align_var_def_span_num_mixed-7.cfg               cpp/align_var_def_span_num_mixed.cpp
+34750  cpp/align_var_def_span_num_mixed-8.cfg               cpp/align_var_def_span_num_mixed.cpp
+34751  cpp/align_var_def_span_num_mixed-9.cfg               cpp/align_var_def_span_num_mixed.cpp
+34752  cpp/align_var_def_span_num_mixed-10.cfg              cpp/align_var_def_span_num_mixed.cpp
 
 # Tests for skipping with span=0 and mixed types of empty/comment/preprocessor lines in in methods
-34753  cpp/align_var_def_span_0_num_mixed.cfg                cpp/align_var_def_span_num_mixed.cpp
+34753  cpp/align_var_def_span_0_num_mixed.cfg               cpp/align_var_def_span_num_mixed.cpp
 
 # Test for recursive align_var_def_brace with nested braces, comments and preprocessor directives
 34754  cpp/nested_brace_alignment.cfg                       cpp/nested_brace_alignment.cpp
 
 # Test for align_mix_var_proto option
-34755  cpp/align_var_class_span_num_mixed_mix_var_proto.cfg  cpp/align_var_class_span_num_mixed_mix_var_proto.cpp
+34755  cpp/align_var_class_span_num_mixed_mix_var_proto.cfg cpp/align_var_class_span_num_mixed_mix_var_proto.cpp
 
 # align_func_proto_span_num_* tests - Empty lines with span=1
-34756  cpp/align_func_proto_span_num_empty_lines-1.cfg       cpp/align_func_proto_span_num_empty_lines.cpp
-34757  cpp/align_func_proto_span_num_empty_lines-2.cfg       cpp/align_func_proto_span_num_empty_lines.cpp
-34758  cpp/align_func_proto_span_num_empty_lines-3.cfg       cpp/align_func_proto_span_num_empty_lines.cpp
+34756  cpp/align_func_proto_span_num_empty_lines-1.cfg      cpp/align_func_proto_span_num_empty_lines.cpp
+34757  common/align_func_proto_span_num_empty_lines-2.cfg   cpp/align_func_proto_span_num_empty_lines.cpp
+34758  common/align_func_proto_span_num_empty_lines-3.cfg   cpp/align_func_proto_span_num_empty_lines.cpp
 
 # align_func_proto_span_num_* tests - Empty lines with span=2,3
-34759  cpp/align_func_proto_span_2_num_empty_lines-1.cfg     cpp/align_func_proto_span_num_empty_lines.cpp
-34760  cpp/align_func_proto_span_3_num_empty_lines-1.cfg     cpp/align_func_proto_span_num_empty_lines.cpp
+34759  cpp/align_func_proto_span_2_num_empty_lines-1.cfg    cpp/align_func_proto_span_num_empty_lines.cpp
+34760  cpp/align_func_proto_span_3_num_empty_lines-1.cfg    cpp/align_func_proto_span_num_empty_lines.cpp
 
 # align_func_proto_span_num_* tests - Comment lines
-34761  cpp/align_func_proto_span_num_cmt_lines-1.cfg         cpp/align_func_proto_span_num_cmt_lines.cpp
-34762  cpp/align_func_proto_span_num_cmt_lines-2.cfg         cpp/align_func_proto_span_num_cmt_lines.cpp
-34763  cpp/align_func_proto_span_num_cmt_lines-3.cfg         cpp/align_func_proto_span_num_cmt_lines.cpp
+34761  common/align_func_proto_span_num_cmt_lines-1.cfg     cpp/align_func_proto_span_num_cmt_lines.cpp
+34762  common/align_func_proto_span_num_cmt_lines-2.cfg     cpp/align_func_proto_span_num_cmt_lines.cpp
+34763  common/align_func_proto_span_num_cmt_lines-3.cfg     cpp/align_func_proto_span_num_cmt_lines.cpp
 
 # align_func_proto_span_num_* tests - Preprocessor lines
-34764  cpp/align_func_proto_span_num_pp_lines-1.cfg          cpp/align_func_proto_span_num_pp_lines.cpp
-34765  cpp/align_func_proto_span_num_pp_lines-2.cfg          cpp/align_func_proto_span_num_pp_lines.cpp
-34766  cpp/align_func_proto_span_num_pp_lines-3.cfg          cpp/align_func_proto_span_num_pp_lines.cpp
+34764  common/align_func_proto_span_num_pp_lines-1.cfg      cpp/align_func_proto_span_num_pp_lines.cpp
+34765  common/align_func_proto_span_num_pp_lines-2.cfg      cpp/align_func_proto_span_num_pp_lines.cpp
+34766  common/align_func_proto_span_num_pp_lines-3.cfg      cpp/align_func_proto_span_num_pp_lines.cpp
 
 # align_func_proto_span_num_* tests - Mixed line types
-34767  cpp/align_func_proto_span_num_mixed-1.cfg             cpp/align_func_proto_span_num_mixed.cpp
-34768  cpp/align_func_proto_span_num_mixed-2.cfg             cpp/align_func_proto_span_num_mixed.cpp
-34769  cpp/align_func_proto_span_num_mixed-3.cfg             cpp/align_func_proto_span_num_mixed.cpp
-34770  cpp/align_func_proto_span_num_mixed-4.cfg             cpp/align_func_proto_span_num_mixed.cpp
-34771  cpp/align_func_proto_span_num_mixed-5.cfg             cpp/align_func_proto_span_num_mixed.cpp
-34772  cpp/align_func_proto_span_0_num_mixed.cfg             cpp/align_func_proto_span_num_mixed.cpp
+34767  cpp/align_func_proto_span_num_mixed-1.cfg            cpp/align_func_proto_span_num_mixed.cpp
+34768  cpp/align_func_proto_span_num_mixed-2.cfg            cpp/align_func_proto_span_num_mixed.cpp
+34769  common/align_func_proto_span_num_mixed-3.cfg         cpp/align_func_proto_span_num_mixed.cpp
+34770  cpp/align_func_proto_span_num_mixed-4.cfg            cpp/align_func_proto_span_num_mixed.cpp
+34771  cpp/align_func_proto_span_num_mixed-5.cfg            cpp/align_func_proto_span_num_mixed.cpp
+34772  cpp/align_func_proto_span_0_num_mixed.cfg            cpp/align_func_proto_span_num_mixed.cpp
 
 # Test for align_var_class_span with mixed multi-line and C++ comments
-34773  cpp/align_var_class_span_num_cmt_lines_multicmt-3.cfg cpp/align_var_class_span_num_cmt_lines_multicmt.cpp
+34773  cpp/align_var_class_span_num_cmt_lines_multicmt-3.cfg  cpp/align_var_class_span_num_cmt_lines_multicmt.cpp
 
 # Test for align_func_proto_span with mixed multi-line and C++ comments
-34774  cpp/align_func_proto_span_num_cmt_lines-2.cfg         cpp/align_func_proto_span_num_cmt_lines_multicmt.cpp
+34774  common/align_func_proto_span_num_cmt_lines-2.cfg     cpp/align_func_proto_span_num_cmt_lines_multicmt.cpp
 
 # align_func_proto_span_num_* tests - Complex multi-level alignment
 34775  cpp/align_func_proto_span_num_complex_multilevels-1.cfg  cpp/align_func_proto_span_num_complex_multilevels.cpp
@@ -1297,59 +1316,108 @@
 34777  cpp/align_func_proto_span_num_complex_multilevels-3.cfg  cpp/align_func_proto_span_num_complex_multilevels.cpp
 
 # align_assign_span_num_* tests - Empty lines
-34778  cpp/align_assign_span_num_empty_lines-1.cfg       cpp/align_assign_span_num_empty_lines.cpp
-34779  cpp/align_assign_span_num_empty_lines-2.cfg       cpp/align_assign_span_num_empty_lines.cpp
-34780  cpp/align_assign_span_num_empty_lines-3.cfg       cpp/align_assign_span_num_empty_lines.cpp
+34778  common/align_assign_span_num_empty_lines-1.cfg       cpp/align_assign_span_num_empty_lines.cpp
+34779  cpp/align_assign_span_num_empty_lines-2.cfg          cpp/align_assign_span_num_empty_lines.cpp
+34780  cpp/align_assign_span_num_empty_lines-3.cfg          cpp/align_assign_span_num_empty_lines.cpp
 
 # align_enum_equ_span_num_* tests - Empty lines
-34781  cpp/align_enum_equ_span_num_empty_lines-1.cfg     cpp/align_enum_equ_span_num_empty_lines.cpp
+34781  common/align_enum_equ_span_num_empty_lines-1.cfg     cpp/align_enum_equ_span_num_empty_lines.cpp
 
 # align_assign_span PP and multi-line comments
-34783  cpp/align_assign_span_num_pp_and_multicmt-1.cfg    cpp/align_assign_span_num_pp_and_multicmt.cpp
+34783  cpp/align_assign_span_num_pp_and_multicmt-1.cfg      cpp/align_assign_span_num_pp_and_multicmt.cpp
 
 # align_assign_span_num_* tests - Comment lines
-34784  cpp/align_assign_span_num_cmt_lines-1.cfg         cpp/align_assign_span_num_cmt_lines.cpp
-34785  cpp/align_assign_span_num_cmt_lines-2.cfg         cpp/align_assign_span_num_cmt_lines.cpp
-34786  cpp/align_assign_span_num_cmt_lines-3.cfg         cpp/align_assign_span_num_cmt_lines.cpp
+34784  common/align_assign_span_num_cmt_lines-1.cfg         cpp/align_assign_span_num_cmt_lines.cpp
+34785  common/align_assign_span_num_cmt_lines-2.cfg         cpp/align_assign_span_num_cmt_lines.cpp
+34786  common/align_assign_span_num_cmt_lines-3.cfg         cpp/align_assign_span_num_cmt_lines.cpp
 
 # align_assign_span_num_* tests - Preprocessor lines
-34787  cpp/align_assign_span_num_pp_lines-1.cfg          cpp/align_assign_span_num_pp_lines.cpp
-34788  cpp/align_assign_span_num_pp_lines-2.cfg          cpp/align_assign_span_num_pp_lines.cpp
-34789  cpp/align_assign_span_num_pp_lines-3.cfg          cpp/align_assign_span_num_pp_lines.cpp
+34787  common/align_assign_span_num_pp_lines-1.cfg          cpp/align_assign_span_num_pp_lines.cpp
+34788  common/align_assign_span_num_pp_lines-2.cfg          cpp/align_assign_span_num_pp_lines.cpp
+34789  common/align_assign_span_num_pp_lines-3.cfg          cpp/align_assign_span_num_pp_lines.cpp
 
 # align_enum_equ_span_num_* tests - Comment lines
-34790  cpp/align_enum_equ_span_num_cmt_lines-1.cfg       cpp/align_enum_equ_span_num_cmt_lines.cpp
-34791  cpp/align_enum_equ_span_num_cmt_lines-2.cfg       cpp/align_enum_equ_span_num_cmt_lines.cpp
-34792  cpp/align_enum_equ_span_num_cmt_lines-3.cfg       cpp/align_enum_equ_span_num_cmt_lines.cpp
+34790  common/align_enum_equ_span_num_cmt_lines-1.cfg       cpp/align_enum_equ_span_num_cmt_lines.cpp
+34791  common/align_enum_equ_span_num_cmt_lines-2.cfg       cpp/align_enum_equ_span_num_cmt_lines.cpp
+34792  common/align_enum_equ_span_num_cmt_lines-3.cfg       cpp/align_enum_equ_span_num_cmt_lines.cpp
 
 # align_enum_equ_span_num_* tests - Preprocessor lines
-34793  cpp/align_enum_equ_span_num_pp_lines-1.cfg        cpp/align_enum_equ_span_num_pp_lines.cpp
-34794  cpp/align_enum_equ_span_num_pp_lines-2.cfg        cpp/align_enum_equ_span_num_pp_lines.cpp
-34795  cpp/align_enum_equ_span_num_pp_lines-3.cfg        cpp/align_enum_equ_span_num_pp_lines.cpp
+34793  common/align_enum_equ_span_num_pp_lines-1.cfg        cpp/align_enum_equ_span_num_pp_lines.cpp
+34794  common/align_enum_equ_span_num_pp_lines-2.cfg        cpp/align_enum_equ_span_num_pp_lines.cpp
+34795  common/align_enum_equ_span_num_pp_lines-3.cfg        cpp/align_enum_equ_span_num_pp_lines.cpp
 
 # align_assign_span_num_* tests + align_assign_decl_func = 1 - Methods with default args and '=' in func_proto
-34796  cpp/align_assign_decl_func_span_num-1.cfg        cpp/align_assign_decl_func_span_num.cpp
-34797  cpp/align_assign_decl_func_span_num-2.cfg        cpp/align_assign_decl_func_span_num.cpp
-34798  cpp/align_assign_decl_func_span_num-3.cfg        cpp/align_assign_decl_func_span_num.cpp
+34796  cpp/align_assign_decl_func_span_num-1.cfg            cpp/align_assign_decl_func_span_num.cpp
+34797  cpp/align_assign_decl_func_span_num-2.cfg            cpp/align_assign_decl_func_span_num.cpp
+34798  cpp/align_assign_decl_func_span_num-3.cfg            cpp/align_assign_decl_func_span_num.cpp
 
 # align_assign_span_num_* tests - Recursive contexts tests (enum vs regular blocks)
-34799  cpp/align_assign_recursive_contexts-1.cfg        cpp/align_assign_recursive_contexts.cpp
-34800  cpp/align_assign_recursive_contexts-2.cfg        cpp/align_assign_recursive_contexts.cpp
-34801  cpp/align_assign_recursive_contexts-3.cfg        cpp/align_assign_recursive_contexts.cpp
-34802  cpp/align_assign_recursive_contexts-4.cfg        cpp/align_assign_recursive_contexts.cpp
-34803  cpp/align_assign_recursive_contexts-5.cfg        cpp/align_assign_recursive_contexts.cpp
-34804  cpp/align_assign_recursive_contexts-6.cfg        cpp/align_assign_recursive_contexts.cpp
+34799  cpp/align_assign_recursive_contexts-1.cfg            cpp/align_assign_recursive_contexts.cpp
+34800  cpp/align_assign_recursive_contexts-2.cfg            cpp/align_assign_recursive_contexts.cpp
+34801  cpp/align_assign_recursive_contexts-3.cfg            cpp/align_assign_recursive_contexts.cpp
+34802  cpp/align_assign_recursive_contexts-4.cfg            cpp/align_assign_recursive_contexts.cpp
+34803  cpp/align_assign_recursive_contexts-5.cfg            cpp/align_assign_recursive_contexts.cpp
+34804  cpp/align_assign_recursive_contexts-6.cfg            cpp/align_assign_recursive_contexts.cpp
 
 # align_assign_span_num_* tests + align_assign_decl_func = 1 - Interleaved default args and '=' in func_proto
-34805  cpp/align_assign_interleaved_proto_default-1.cfg       cpp/align_assign_interleaved_proto_default.cpp
-34806  cpp/align_assign_interleaved_proto_default-2.cfg       cpp/align_assign_interleaved_proto_default.cpp
+34805  cpp/align_assign_interleaved_proto_default-1.cfg     cpp/align_assign_interleaved_proto_default.cpp
+34806  cpp/align_assign_interleaved_proto_default-2.cfg     cpp/align_assign_interleaved_proto_default.cpp
 
 # align_assign_span_num_* tests - Mixed span_num_* configurations
-34810  cpp/align_assign_span_num_mixed-1.cfg             cpp/align_assign_span_num_mixed.cpp
-34811  cpp/align_assign_span_num_mixed-2.cfg             cpp/align_assign_span_num_mixed.cpp
-34812  cpp/align_assign_span_num_mixed-3.cfg             cpp/align_assign_span_num_mixed.cpp
-34813  cpp/align_assign_span_num_mixed-4.cfg             cpp/align_assign_span_num_mixed.cpp
-34814  cpp/align_assign_span_num_mixed-5.cfg             cpp/align_assign_span_num_mixed.cpp
+34810  cpp/align_assign_span_num_mixed-1.cfg                cpp/align_assign_span_num_mixed.cpp
+34811  cpp/align_assign_span_num_mixed-2.cfg                cpp/align_assign_span_num_mixed.cpp
+34812  cpp/align_assign_span_num_mixed-3.cfg                cpp/align_assign_span_num_mixed.cpp
+34813  cpp/align_assign_span_num_mixed-4.cfg                cpp/align_assign_span_num_mixed.cpp
+34814  cpp/align_assign_span_num_mixed-5.cfg                cpp/align_assign_span_num_mixed.cpp
+
+# align_func_params_span_num_* tests - Empty lines
+34821  common/align_func_params_span_num_empty_lines-1.cfg  cpp/align_func_params_span_num_empty_lines.cpp
+34822  common/align_func_params_span_num_empty_lines-2.cfg  cpp/align_func_params_span_num_empty_lines.cpp
+34823  common/align_func_params_span_num_empty_lines-3.cfg  cpp/align_func_params_span_num_empty_lines.cpp
+34824  common/align_func_params_span_num_empty_lines-1.cfg  cpp/align_func_params_span_num_empty_lines.h
+34825  common/align_func_params_span_num_empty_lines-2.cfg  cpp/align_func_params_span_num_empty_lines.h
+34826  common/align_func_params_span_num_empty_lines-3.cfg  cpp/align_func_params_span_num_empty_lines.h
+
+# align_func_params_span_num_* tests - Comment lines
+34827  common/align_func_params_span_num_cmt_lines-1.cfg    cpp/align_func_params_span_num_cmt_lines.cpp
+34828  common/align_func_params_span_num_cmt_lines-2.cfg    cpp/align_func_params_span_num_cmt_lines.cpp
+34829  common/align_func_params_span_num_cmt_lines-3.cfg    cpp/align_func_params_span_num_cmt_lines.cpp
+34830  common/align_func_params_span_num_cmt_lines-1.cfg    cpp/align_func_params_span_num_cmt_lines.h
+34831  common/align_func_params_span_num_cmt_lines-2.cfg    cpp/align_func_params_span_num_cmt_lines.h
+34832  common/align_func_params_span_num_cmt_lines-3.cfg    cpp/align_func_params_span_num_cmt_lines.h
+
+# align_func_params_span_num_* tests - Preprocessor lines
+34833  common/align_func_params_span_num_pp_lines-1.cfg     cpp/align_func_params_span_num_pp_lines.cpp
+34834  common/align_func_params_span_num_pp_lines-2.cfg     cpp/align_func_params_span_num_pp_lines.cpp
+34835  common/align_func_params_span_num_pp_lines-3.cfg     cpp/align_func_params_span_num_pp_lines.cpp
+34836  common/align_func_params_span_num_pp_lines-1.cfg     cpp/align_func_params_span_num_pp_lines.h
+34837  common/align_func_params_span_num_pp_lines-2.cfg     cpp/align_func_params_span_num_pp_lines.h
+34838  common/align_func_params_span_num_pp_lines-3.cfg     cpp/align_func_params_span_num_pp_lines.h
+
+# align_func_params_span_num_* tests - Mixed types of empty/comment/preprocessor lines
+34839  cpp/align_func_params_span_num_mixed-1.cfg           cpp/align_func_params_span_num_mixed_lines.h
+34840  cpp/align_func_params_span_num_mixed-2.cfg           cpp/align_func_params_span_num_mixed_lines.h
+34841  cpp/align_func_params_span_num_mixed-3.cfg           cpp/align_func_params_span_num_mixed_lines.h
+
+# align_func_params_span_num_* tests - Methods and functions with macro calls onto parameters
+34842  cpp/align_func_params_span_num_mixed-1.cfg           cpp/align_func_params_span_num_mixed_lines_macro_calls.h
+34843  cpp/align_func_params_span_num_mixed-2.cfg           cpp/align_func_params_span_num_mixed_lines_macro_calls.h
+34844  cpp/align_func_params_span_num_mixed-3.cfg           cpp/align_func_params_span_num_mixed_lines_macro_calls.h
+
+# align_typedef_span_num_* tests - Empty lines
+34850  common/align_typedef_span_num_empty_lines-1.cfg      cpp/align_typedef_span_num_empty_lines.cpp
+34851  common/align_typedef_span_num_empty_lines-2.cfg      cpp/align_typedef_span_num_empty_lines.cpp
+34852  common/align_typedef_span_num_empty_lines-3.cfg      cpp/align_typedef_span_num_empty_lines.cpp
+
+# align_typedef_span_num_* tests - Comment lines
+34853  common/align_typedef_span_num_cmt_lines-1.cfg        cpp/align_typedef_span_num_cmt_lines.cpp
+34854  common/align_typedef_span_num_cmt_lines-2.cfg        cpp/align_typedef_span_num_cmt_lines.cpp
+34855  common/align_typedef_span_num_cmt_lines-3.cfg        cpp/align_typedef_span_num_cmt_lines.cpp
+
+# align_typedef_span_num_* tests - Preprocessor lines
+34856  common/align_typedef_span_num_pp_lines-1.cfg         cpp/align_typedef_span_num_pp_lines.cpp
+34857  common/align_typedef_span_num_pp_lines-2.cfg         cpp/align_typedef_span_num_pp_lines.cpp
+34858  common/align_typedef_span_num_pp_lines-3.cfg         cpp/align_typedef_span_num_pp_lines.cpp
 
 # Adopt some UT tests
 10000  common/empty.cfg                                     cpp/621_this-spacing.cpp
@@ -1521,4 +1589,215 @@
 60164  cpp/Issue_3191.cfg                                   cpp/Issue_3191.cpp
 60165  cpp/Issue_4242.cfg                                   cpp/Issue_4242.cpp
 60166  cpp/lambda_with_arith.cfg                            cpp/lambda_with_arith.cpp
+60167  cpp/rvalue_and_ref_qualifiers.cfg                    cpp/rvalue_and_ref_qualifiers.cpp
 60170  cpp/nl_collapse_one_liner.cfg                       cpp/nl_collapse_one_liner.cpp
+60171  cpp/sp_deduction_guide_arrow.cfg                      cpp/deduction_guide.cpp
+60172  cpp/indent_paren_after_func_decl_template.cfg        cpp/indent_paren_after_func_decl_template.cpp
+
+# global_span_num_*_lines tests (mixed lines via global fallback)
+34860  common/global_align_span_var_class_num_lines-1.cfg   cpp/align_var_class_span_num_mixed.cpp
+34861  common/global_align_span_var_class_num_lines-2.cfg   cpp/align_var_class_span_num_mixed.cpp
+34862  common/global_align_span_var_class_num_lines-3.cfg   cpp/align_var_class_span_num_mixed.cpp
+34863  common/global_align_span_var_def_num_lines-1.cfg     cpp/align_var_def_span_num_mixed.cpp
+34864  common/global_align_span_var_def_num_lines-2.cfg     cpp/align_var_def_span_num_mixed.cpp
+34865  common/global_align_span_var_def_num_lines-3.cfg     cpp/align_var_def_span_num_mixed.cpp
+34866  common/global_align_span_assign_num_lines-1.cfg      cpp/align_assign_span_num_mixed.cpp
+34867  common/global_align_span_assign_num_lines-2.cfg      cpp/align_assign_span_num_mixed.cpp
+34868  common/global_align_span_assign_num_lines-3.cfg      cpp/align_assign_span_num_mixed.cpp
+34869  common/global_align_span_enum_equ_num_lines-1.cfg    cpp/align_enum_equ_span_num_mixed.cpp
+34870  common/global_align_span_enum_equ_num_lines-2.cfg    cpp/align_enum_equ_span_num_mixed.cpp
+34871  common/global_align_span_enum_equ_num_lines-3.cfg    cpp/align_enum_equ_span_num_mixed.cpp
+34872  common/global_align_span_func_params_num_lines-1.cfg  cpp/align_func_params_span_num_mixed_lines.h
+34873  common/global_align_span_func_params_num_lines-2.cfg  cpp/align_func_params_span_num_mixed_lines.h
+34874  common/global_align_span_func_params_num_lines-3.cfg  cpp/align_func_params_span_num_mixed_lines.h
+34875  common/global_align_span_func_proto_num_lines-1.cfg  cpp/align_func_proto_span_num_mixed.cpp
+34876  common/global_align_span_func_proto_num_lines-2.cfg  cpp/align_func_proto_span_num_mixed.cpp
+34877  common/global_align_span_func_proto_num_lines-3.cfg  cpp/align_func_proto_span_num_mixed.cpp
+34878  common/global_align_span_typedef_num_lines-1.cfg     cpp/align_typedef_span_num_mixed.cpp
+34879  common/global_align_span_typedef_num_lines-2.cfg     cpp/align_typedef_span_num_mixed.cpp
+34880  common/global_align_span_typedef_num_lines-3.cfg     cpp/align_typedef_span_num_mixed.cpp
+34881  cpp/align_constr_value_span_num_mixed-1.cfg          cpp/align_constr_value_span_num_mixed.cpp
+34882  cpp/align_constr_value_span_num_mixed-2.cfg          cpp/align_constr_value_span_num_mixed.cpp
+34883  cpp/align_constr_value_span_num_mixed-3.cfg          cpp/align_constr_value_span_num_mixed.cpp
+34884  cpp/align_constr_value_span_num_mixed-4.cfg          cpp/align_constr_value_span_num_mixed.cpp
+34885  cpp/align_constr_value_span_num_mixed-5.cfg          cpp/align_constr_value_span_num_mixed.cpp
+34886  common/global_align_span_constr_value_num_lines-1.cfg cpp/align_constr_value_span_num_mixed.cpp
+34887  common/global_align_span_constr_value_num_lines-2.cfg cpp/align_constr_value_span_num_mixed.cpp
+34888  common/global_align_span_constr_value_num_lines-3.cfg cpp/align_constr_value_span_num_mixed.cpp
+
+34889  common/align_sf_call_span_num_empty-1.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34890  common/align_sf_call_span_num_empty-2.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34891  common/align_sf_call_span_num_empty-3.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34892  common/align_sf_call_span_num_pp-1.cfg               cpp/align_sf_call_span_num_mixed.cpp
+34893  common/align_sf_call_span_num_pp-2.cfg               cpp/align_sf_call_span_num_mixed.cpp
+34894  common/align_sf_call_span_num_pp-3.cfg               cpp/align_sf_call_span_num_mixed.cpp
+34895  common/align_sf_call_span_num_cmt-1.cfg              cpp/align_sf_call_span_num_mixed.cpp
+34896  common/align_sf_call_span_num_cmt-2.cfg              cpp/align_sf_call_span_num_mixed.cpp
+34897  common/align_sf_call_span_num_cmt-3.cfg              cpp/align_sf_call_span_num_mixed.cpp
+34898  common/align_sf_call_span_num_mixed-1.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34899  common/align_sf_call_span_num_mixed-2.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34900  common/align_sf_call_span_num_mixed-3.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34901  common/align_sf_call_span_num_mixed-4.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34902  common/align_sf_call_span_num_mixed-5.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34903  common/align_sf_call_span_num_mixed-6.cfg            cpp/align_sf_call_span_num_mixed.cpp
+34904  common/global_align_span_sf_call_num_lines-1.cfg     cpp/align_sf_call_span_num_mixed.cpp
+34905  common/global_align_span_sf_call_num_lines-2.cfg     cpp/align_sf_call_span_num_mixed.cpp
+34906  common/global_align_span_sf_call_num_lines-3.cfg     cpp/align_sf_call_span_num_mixed.cpp
+
+# For the following tests, the input file has 2 copies that should remain the same:
+#    - input/c/align_sf_call_span_num_mixed.c
+#    - input/cpp/align_sf_call_span_num_mixed_c.cpp
+# It is a copy instead of a file in a 'common' directory so
+# it keeps expected outputs into separate directories.
+# If you modify this file, please modify the other.
+# (See https://github.com/uncrustify/uncrustify/pull/4714)
+34907  common/align_sf_call_span_num_empty-1.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34908  common/align_sf_call_span_num_empty-2.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34909  common/align_sf_call_span_num_empty-3.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34910  common/align_sf_call_span_num_pp-1.cfg               cpp/align_sf_call_span_num_mixed_c.cpp
+34911  common/align_sf_call_span_num_pp-2.cfg               cpp/align_sf_call_span_num_mixed_c.cpp
+34912  common/align_sf_call_span_num_pp-3.cfg               cpp/align_sf_call_span_num_mixed_c.cpp
+34913  common/align_sf_call_span_num_cmt-1.cfg              cpp/align_sf_call_span_num_mixed_c.cpp
+34914  common/align_sf_call_span_num_cmt-2.cfg              cpp/align_sf_call_span_num_mixed_c.cpp
+34915  common/align_sf_call_span_num_cmt-3.cfg              cpp/align_sf_call_span_num_mixed_c.cpp
+34916  common/align_sf_call_span_num_mixed-1.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34917  common/align_sf_call_span_num_mixed-2.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34918  common/align_sf_call_span_num_mixed-3.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34919  common/align_sf_call_span_num_mixed-4.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34920  common/align_sf_call_span_num_mixed-5.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34921  common/align_sf_call_span_num_mixed-6.cfg            cpp/align_sf_call_span_num_mixed_c.cpp
+34922  common/global_align_span_sf_call_num_lines-1.cfg     cpp/align_sf_call_span_num_mixed_c.cpp
+34923  common/global_align_span_sf_call_num_lines-2.cfg     cpp/align_sf_call_span_num_mixed_c.cpp
+34924  common/global_align_span_sf_call_num_lines-3.cfg     cpp/align_sf_call_span_num_mixed_c.cpp
+
+34925  cpp/align_braced_init_list_span_num_empty-1.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34926  cpp/align_braced_init_list_span_num_empty-2.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34927  cpp/align_braced_init_list_span_num_empty-3.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34928  cpp/align_braced_init_list_span_num_pp-1.cfg            cpp/align_braced_init_list_span_num_mixed.cpp
+34929  cpp/align_braced_init_list_span_num_pp-2.cfg            cpp/align_braced_init_list_span_num_mixed.cpp
+34930  cpp/align_braced_init_list_span_num_pp-3.cfg            cpp/align_braced_init_list_span_num_mixed.cpp
+34931  cpp/align_braced_init_list_span_num_cmt-1.cfg           cpp/align_braced_init_list_span_num_mixed.cpp
+34932  cpp/align_braced_init_list_span_num_cmt-2.cfg           cpp/align_braced_init_list_span_num_mixed.cpp
+34933  cpp/align_braced_init_list_span_num_cmt-3.cfg           cpp/align_braced_init_list_span_num_mixed.cpp
+34934  cpp/align_braced_init_list_span_num_mixed-1.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34935  cpp/align_braced_init_list_span_num_mixed-2.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34936  cpp/align_braced_init_list_span_num_mixed-3.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34937  cpp/align_braced_init_list_span_num_mixed-4.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34938  cpp/align_braced_init_list_span_num_mixed-5.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34939  cpp/align_braced_init_list_span_num_mixed-6.cfg         cpp/align_braced_init_list_span_num_mixed.cpp
+34940  cpp/global_align_span_braced_init_list_num_lines-1.cfg  cpp/align_braced_init_list_span_num_mixed.cpp
+34941  cpp/global_align_span_braced_init_list_num_lines-2.cfg  cpp/align_braced_init_list_span_num_mixed.cpp
+34942  cpp/global_align_span_braced_init_list_num_lines-3.cfg  cpp/align_braced_init_list_span_num_mixed.cpp
+
+34943  common/align_right_cmt_span_num_empty-1.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34944  common/align_right_cmt_span_num_empty-2.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34945  common/align_right_cmt_span_num_empty-3.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34946  common/align_right_cmt_span_num_pp-1.cfg           cpp/align_right_cmt_span_num_mixed.cpp
+34947  common/align_right_cmt_span_num_pp-2.cfg           cpp/align_right_cmt_span_num_mixed.cpp
+34948  common/align_right_cmt_span_num_pp-3.cfg           cpp/align_right_cmt_span_num_mixed.cpp
+34949  common/align_right_cmt_span_num_cmt-1.cfg          cpp/align_right_cmt_span_num_mixed.cpp
+34950  common/align_right_cmt_span_num_cmt-2.cfg          cpp/align_right_cmt_span_num_mixed.cpp
+34951  common/align_right_cmt_span_num_cmt-3.cfg          cpp/align_right_cmt_span_num_mixed.cpp
+34952  common/align_right_cmt_span_num_mixed-1.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34953  common/align_right_cmt_span_num_mixed-2.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34954  common/align_right_cmt_span_num_mixed-3.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34955  common/align_right_cmt_span_num_mixed-4.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34956  common/align_right_cmt_span_num_mixed-5.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34957  common/align_right_cmt_span_num_mixed-6.cfg        cpp/align_right_cmt_span_num_mixed.cpp
+34958  common/global_align_span_right_cmt_num_lines-1.cfg cpp/align_right_cmt_span_num_mixed.cpp
+34959  common/global_align_span_right_cmt_num_lines-2.cfg cpp/align_right_cmt_span_num_mixed.cpp
+34960  common/global_align_span_right_cmt_num_lines-3.cfg cpp/align_right_cmt_span_num_mixed.cpp
+
+34961  cpp/sp_for_assign_compare.cfg                        cpp/sp_for_assign_compare.cpp
+34962  cpp/sp_for_increment.cfg                             cpp/sp_for_increment.cpp
+34963  cpp/sp_sparen_compare.cfg                            cpp/sp_sparen_compare.cpp
+34964  cpp/nl_for_operators.cfg                             cpp/nl_for_operators.cpp
+34965  cpp/sp_for_nested.cfg                                cpp/sp_for_nested.cpp
+34966  cpp/bool_and_sizeof.cfg                              cpp/bool_and_sizeof.cpp
+34967  common/empty.cfg                                     cpp/preproc_function_macro_alias.cpp
+
+34967  cpp/Issue_4782.cfg                                   cpp/Issue_4782_decl.cpp
+34968  cpp/Issue_4782.cfg                                   cpp/Issue_4782_xor.cpp
+
+34970  common/align_pp_define_span_num_empty-1.cfg        cpp/align_pp_define_span_mixed.cpp
+34971  common/align_pp_define_span_num_empty-2.cfg        cpp/align_pp_define_span_mixed.cpp
+34972  common/align_pp_define_span_num_empty-3.cfg        cpp/align_pp_define_span_mixed.cpp
+34973  common/align_pp_define_span_num_pp-1.cfg           cpp/align_pp_define_span_mixed.cpp
+34974  common/align_pp_define_span_num_pp-2.cfg           cpp/align_pp_define_span_mixed.cpp
+34975  common/align_pp_define_span_num_pp-3.cfg           cpp/align_pp_define_span_mixed.cpp
+34976  common/align_pp_define_span_num_cmt-1.cfg          cpp/align_pp_define_span_mixed.cpp
+34977  common/align_pp_define_span_num_cmt-2.cfg          cpp/align_pp_define_span_mixed.cpp
+34978  common/align_pp_define_span_num_cmt-3.cfg          cpp/align_pp_define_span_mixed.cpp
+34979  common/align_pp_define_span_num_mixed-1.cfg        cpp/align_pp_define_span_mixed.cpp
+34980  common/align_pp_define_span_num_mixed-2.cfg        cpp/align_pp_define_span_mixed.cpp
+34981  common/align_pp_define_span_num_mixed-3.cfg        cpp/align_pp_define_span_mixed.cpp
+34982  common/align_pp_define_span_num_mixed-4.cfg        cpp/align_pp_define_span_mixed.cpp
+34983  common/align_pp_define_span_num_mixed-5.cfg        cpp/align_pp_define_span_mixed.cpp
+34984  common/align_pp_define_span_num_mixed-6.cfg        cpp/align_pp_define_span_mixed.cpp
+34985  common/global_align_span_pp_define_num_lines-1.cfg cpp/align_pp_define_span_mixed.cpp
+34986  common/global_align_span_pp_define_num_lines-2.cfg cpp/align_pp_define_span_mixed.cpp
+34987  common/global_align_span_pp_define_num_lines-3.cfg cpp/align_pp_define_span_mixed.cpp
+34988  common/empty.cfg                                     cpp/coroutines.cpp
+34989  cpp/coroutines.cfg                                   cpp/coroutines.cpp
+34990  cpp/indent_unbraced_body.cfg                         cpp/indent_unbraced_body.cpp
+
+# align_right_cmt_doxygen_cont
+34990  common/align_right_cmt_doxygen_cont-1.cfg          cpp/align_right_cmt_doxygen_cont.cpp
+34991  common/align_right_cmt_doxygen_cont-2.cfg          cpp/align_right_cmt_doxygen_cont.cpp
+34992  common/align_right_cmt_doxygen_cont-3.cfg          cpp/align_right_cmt_doxygen_cont.cpp
+34993  common/align_right_cmt_doxygen_cont-4.cfg          cpp/align_right_cmt_doxygen_cont.cpp
+34994  common/align_right_cmt_doxygen_cont-5.cfg          cpp/align_right_cmt_doxygen_cont.cpp
+34995  common/align_right_cmt_span_num_mixed_doxygen_cont-1.cfg cpp/align_right_cmt_span_num_mixed_doxygen_cont.cpp
+34996  common/align_right_cmt_span_num_mixed_doxygen_cont-2.cfg cpp/align_right_cmt_span_num_mixed_doxygen_cont.cpp
+34997  common/align_right_cmt_span_num_mixed_doxygen_cont-3.cfg cpp/align_right_cmt_span_num_mixed_doxygen_cont.cpp
+
+# align_func_proto_span: stacks at several levels
+34998  common/align_func_proto_deeper_level-1.cfg           cpp/align_func_proto_deeper_level.cpp
+34999  common/align_func_proto_deeper_level-2.cfg           cpp/align_func_proto_deeper_level.cpp
+
+# align_func_proto_span: several prototypes on one line
+35000  common/align_func_proto_same_line-1.cfg              cpp/align_func_proto_same_line.cpp
+35001  common/align_func_proto_same_line-2.cfg              cpp/align_func_proto_same_line.cpp
+35002  common/align_func_proto_same_line-3.cfg              cpp/align_func_proto_same_line.cpp
+35003  common/align_func_proto_same_line-4.cfg              cpp/align_func_proto_same_line.cpp
+
+# trailing comment of a line aligned again
+35004  common/align_cmt_after_realign-1.cfg                 cpp/align_cmt_after_realign.cpp
+35005  common/align_cmt_after_realign-2.cfg                 cpp/align_cmt_after_realign.cpp
+35006  common/align_cmt_after_realign-3.cfg                 cpp/align_cmt_after_realign.cpp
+35007  common/align_cmt_after_realign-4.cfg                 cpp/align_cmt_after_realign.cpp
+
+# space after a virtual brace open
+35008  common/space_after_vbrace_open-1.cfg                 cpp/space_after_vbrace_open.cpp
+35009  common/space_after_vbrace_open-2.cfg                 cpp/space_after_vbrace_open.cpp
+35010  common/space_after_vbrace_open-3.cfg                 cpp/space_after_vbrace_open.cpp
+
+# align_func_proto_span with nl_fdef_brace=add
+35011  cpp/align_func_proto_nl_fdef_brace-1.cfg             cpp/align_func_proto_nl_fdef_brace.cpp
+35012  cpp/align_func_proto_nl_fdef_brace-2.cfg             cpp/align_func_proto_nl_fdef_brace.cpp
+
+# Class base-template continuation indentation
+35013  cpp/Issue_4756.cfg                                  cpp/Issue_4756.cpp
+35014  cpp/Issue_4756-colon.cfg                            cpp/Issue_4756.cpp
+
+60180  cpp/declspec_var_def.cfg                             cpp/declspec_extern_c.cpp
+60181  cpp/declspec_var_def.cfg                             cpp/declspec_single.cpp
+60182  cpp/declspec_var_def.cfg                             cpp/declspec_func_decl.cpp
+60183  cpp/declspec_var_def.cfg                             cpp/declspec_class_namespace.cpp
+60184  cpp/declspec_var_def.cfg                             cpp/declspec_mixed_block.cpp
+60185  cpp/declspec_func_proto_group.cfg                    cpp/declspec_func_proto_group.cpp
+60186  cpp/attr_prefix_func_proto_group.cfg                 cpp/attr_prefix_func_proto_group.cpp
+60187  cpp/attr_prefix_var_def.cfg                          cpp/attr_prefix_var_def.cpp
+60188  cpp/attr_prefix_func_pre_blank.cfg                   cpp/attr_prefix_func_pre_blank.cpp
+60189  cpp/Issue_4794_var_def_blk.cfg                       cpp/Issue_4794_multiword_proto.cpp
+60190  cpp/Issue_4794_var_def_blk.cfg                       cpp/attr_prefix_func_proto_group.cpp
+60191  cpp/Issue_4795_union_blank_lines.cfg                 cpp/Issue_4795_union_blank_lines.cpp
+60192  cpp/Issue_4795_union_spacing.cfg                     cpp/Issue_4795_union_spacing.cpp
+60193  cpp/Issue_4795_union_var_align.cfg                   cpp/Issue_4795_union_var_align.cpp
+60194  cpp/Issue_4758.cfg                                   cpp/Issue_4758.cpp
+60195  cpp/Issue_4692.cfg                                   cpp/Issue_4692.cpp
+60196  cpp/Issue_4817.cfg                                   cpp/Issue_4817.cpp
+60197  cpp/Issue_4817.cfg                                   cpp/Issue_4817-base.cpp
+60198  cpp/Issue_4817.cfg                                   cpp/Issue_4817-cpp.cpp
+
+60202  common/empty.cfg                                     cpp/Issue_4819.cpp

@@ -118,7 +118,7 @@ cp_data_t cpd;
  * @param raw   The raw file content
  * @return      true if OC patterns are detected
  */
-static bool detect_oc_content(const std::vector<UINT8> &raw);
+static bool detect_oc_content(const std::vector<uint8_t> &raw);
 
 
 static bool read_stdin(MemoryFile &fm);
@@ -225,6 +225,72 @@ int path_dirname_len(const char *filename)
    // subtracting addresses like this works only on big endian systems
    return(static_cast<int>(path_basename(filename) - filename));
 }
+
+
+/**
+ * Searches for a config file starting in the current working directory and
+ * walking up towards the filesystem root. The search stops at the first match.
+ * If no config file is found using such method, then the alternate locations
+ * is checked - the user's home directory.
+ *
+ * @param cfg_file  Receives the path of the found config file
+ * @return          true if a config file was found
+ */
+static bool find_config_file(string &cfg_file)
+{
+   static constexpr const char *cfg_names[] =
+   {
+      "/.uncrustify",
+      "/.uncrustify.cfg",
+      "/uncrustify.cfg",
+   };
+
+   struct stat tmp_stat = {};
+   string      dir;
+
+   if (unc_getcwd(dir))
+   {
+      while (true)
+      {
+         for (const auto &name : cfg_names)
+         {
+            const auto path = dir + name;
+
+            if (stat(path.c_str(), &tmp_stat) == 0)
+            {
+               cfg_file = path;
+               return(true);
+            }
+         }
+
+         // Move up to the parent directory, stop if the root is reached
+         size_t slash = dir.find_last_of("/\\");
+
+         if (  slash == string::npos || slash == 0
+            || (slash == 2 && dir[1] == ':'))
+         {
+            break;
+         }
+         dir.erase(slash);
+      }
+   }
+
+   // Try to find a config file at an alternate location
+   if (unc_homedir(dir))
+   {
+      for (const auto &name : cfg_names)
+      {
+         const auto path = dir + name;
+
+         if (stat(path.c_str(), &tmp_stat) == 0)
+         {
+            cfg_file = path;
+            return(true);
+         }
+      }
+   }
+   return(false);
+} // find_config_file
 
 
 void usage_error(const char *msg)
@@ -355,29 +421,28 @@ static void version_exit()
 }
 
 
-NODISCARD static int redir_stdout(const char *output_file)
-{
-   FILE *my_stdout = stdout;  // Reopen stdout
-
-   if (output_file != nullptr)
-   {
-      my_stdout = freopen(output_file, "wb", stdout);
-
-      if (my_stdout == nullptr)
-      {
-         LOG_FMT(LERR, "Unable to open %s for write: %s (%d)\n",
-                 output_file, strerror(errno), errno);
-         usage_error();
-         /* EX_IOERR   74   input/output error */
-         return(EX_IOERR);
-      }
-      LOG_FMT(LNOTE, "Redirecting output to %s\n", output_file);
-   }
-   /* EXIT_FAILURE   1   Failing exit status.  */
-   /* EXIT_SUCCESS   0   Successful exit status.  */
-
-   return(EXIT_SUCCESS);
-}
+//NODISCARD static int redir_stdout(const char *output_file)
+//{
+//   if (output_file != nullptr)
+//   {
+//      //FILE const *my_stdout;  // Reopen stdout
+//      //my_stdout = freopen(output_file, "wb", stdout);
+//
+//      //if (my_stdout == nullptr)
+//      //{
+//      //   LOG_FMT(LERR, "Unable to open %s for write: %s (%d)\n",
+//      //           output_file, strerror(errno), errno);
+//      //   usage_error();
+//      //   /* EX_IOERR   74   input/output error */
+//      //   return(EX_IOERR);
+//      //}
+//      LOG_FMT(LNOTE, "Redirecting output to %s\n", output_file);
+//   }
+//   /* EXIT_FAILURE   1   Failing exit status.  */
+//   /* EXIT_SUCCESS   0   Successful exit status.  */
+//
+//   return(EXIT_SUCCESS);
+//}
 
 // Currently, the crash handler is only supported while building under MSVC
 #if defined (WIN32) && defined (_MSC_VER)
@@ -432,6 +497,7 @@ void setup_crash_handling()
 
 int main(int argc, char *argv[])
 {
+   // see also documentation/pre-commit-config.txt
    // initialize the global data
    cpd.unc_off_used = false;
 
@@ -470,7 +536,7 @@ int main(int argc, char *argv[])
    }
 
    // make sure we have token_names.h in sync with token_enum.h
-   static_assert(ARRAY_SIZE(token_names) == CT_TOKEN_COUNT_, "");
+   static_assert(ARRAY_SIZE(token_names) == static_cast<int>(E_Token::CT_TOKEN_COUNT_), "");
 #endif // DEBUG
 
    Args arg(argc, argv);
@@ -546,6 +612,9 @@ int main(int argc, char *argv[])
    // Get the config file name
    string cfg_file;
 
+   // If config was given on the command line, use it. Otherwise, try to
+   // get it from the environment. If neither is available use the built-in
+   // discovery mechanism.
    if (  ((p_arg = arg.Param("--config")) != nullptr)
       || ((p_arg = arg.Param("-c")) != nullptr))
    {
@@ -553,25 +622,7 @@ int main(int argc, char *argv[])
    }
    else if (!unc_getenv("UNCRUSTIFY_CONFIG", cfg_file))
    {
-      // Try to find a config file at an alternate location
-      string home;
-
-      if (unc_homedir(home))
-      {
-         struct stat tmp_stat = {};
-
-         const auto  path0 = home + "/.uncrustify.cfg";
-         const auto  path1 = home + "/uncrustify.cfg";
-
-         if (stat(path0.c_str(), &tmp_stat) == 0)
-         {
-            cfg_file = path0;
-         }
-         else if (stat(path1.c_str(), &tmp_stat) == 0)
-         {
-            cfg_file = path1;
-         }
-      }
+      find_config_file(cfg_file);
    }
    // Get the parsed file name
    const char *parsed_file;
@@ -619,7 +670,7 @@ int main(int argc, char *argv[])
 
    while ((p_arg = arg.Params("--type", idx)) != nullptr)
    {
-      add_keyword(p_arg, CT_TYPE);
+      add_keyword(p_arg, E_Token::CT_TYPE);
    }
    bool arg_l_is_set = false;
 
@@ -726,10 +777,6 @@ int main(int argc, char *argv[])
          else if (strcmp(tracking_art, "nl") == 0)
          {
             cpd.html_type = tracking_type_e::TT_NEWLINE;
-         }
-         else if (strcmp(tracking_art, "start") == 0)
-         {
-            cpd.html_type = tracking_type_e::TT_START;
          }
          else
          {
@@ -939,10 +986,10 @@ int main(int argc, char *argv[])
       detect_options();
       uncrustify_end();
 
-      if (auto error = redir_stdout(output_file))
-      {
-         return(error);
-      }
+      //if (auto error = redir_stdout(output_file))
+      //{
+      //   return(error);
+      //}
       save_option_file(stdout, update_config_wd);
       return(EXIT_SUCCESS);
    }
@@ -951,10 +998,10 @@ int main(int argc, char *argv[])
       || update_config_wd)
    {
       // TODO: complain if file-processing related options are present
-      if (auto error = redir_stdout(output_file))
-      {
-         return(error);
-      }
+      //if (auto error = redir_stdout(output_file))
+      //{
+      //   return(error);
+      //}
       save_option_file(stdout, update_config_wd);
       return(EXIT_SUCCESS);
    }
@@ -998,7 +1045,7 @@ int main(int argc, char *argv[])
    if (  cpd.do_check
       || cpd.if_changed)
    {
-      cpd.bout = new deque<UINT8>();
+      cpd.bout = new deque<uint8_t>();
    }
    idx = 1;
 
@@ -1030,10 +1077,10 @@ int main(int argc, char *argv[])
 
       if (!cpd.do_check)
       {
-         if (auto error = redir_stdout(output_file))
-         {
-            return(error);
-         }
+         //if (auto error = redir_stdout(output_file))
+         //{
+         //   return(error);
+         //}
       }
       MemoryFile fm;
 
@@ -1191,7 +1238,7 @@ static bool read_stdin(MemoryFile &fm)
       std::transform(buf, buf + len, std::back_inserter(fm.raw),
                      [](char c)
       {
-         return(static_cast<UINT8>(c));
+         return(static_cast<uint8_t>(c));
       });
    }
    return(decode_unicode(fm));
@@ -1416,10 +1463,10 @@ static bool file_content_matches(const string &filename1, const string &filename
       close(fd1);
       return(false);
    }
-   int   len1 = 0;
-   int   len2 = 0;
-   UINT8 buf1[1024];
-   UINT8 buf2[1024];
+   int     len1 = 0;
+   int     len2 = 0;
+   uint8_t buf1[1024];
+   uint8_t buf2[1024];
 
    memset(buf1, 0, sizeof(buf1));
    memset(buf2, 0, sizeof(buf2));
@@ -1626,7 +1673,7 @@ static void do_source_file(const char *filename_in,
 
    if (cpd.if_changed)
    {
-      for (UINT8 i : *cpd.bout)
+      for (uint8_t i : *cpd.bout)
       {
          fputc(i, pfout);
       }
@@ -1732,10 +1779,10 @@ static void add_file_footer()
 
 static void add_func_header(E_Token type, const MemoryFile &fm)
 {
-   Chunk *pc;
-   Chunk *ref;
-   Chunk *tmp;
-   bool  do_insert;
+   Chunk       *pc;
+   Chunk const *ref;
+   Chunk       *tmp;
+   bool        do_insert;
 
    for (pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNextNcNnlNpp())
    {
@@ -1753,19 +1800,19 @@ static void add_func_header(E_Token type, const MemoryFile &fm)
       // Check for one liners for classes. Declarations only. Walk down the chunks.
       ref = pc;
 
-      if (  ref->Is(CT_CLASS)
-         && ref->GetParentType() == CT_NONE
+      if (  ref->Is(E_Token::CT_CLASS)
+         && ref->GetParentType() == E_Token::CT_NONE
          && ref->GetNext())
       {
          ref = ref->GetNext();
 
-         if (  ref->Is(CT_TYPE)
+         if (  ref->Is(E_Token::CT_TYPE)
             && ref->GetParentType() == type
             && ref->GetNext())
          {
             ref = ref->GetNext();
 
-            if (  ref->Is(CT_SEMICOLON)
+            if (  ref->Is(E_Token::CT_SEMICOLON)
                && ref->GetLevel() == pc->GetLevel())
             {
                continue;
@@ -1775,16 +1822,16 @@ static void add_func_header(E_Token type, const MemoryFile &fm)
       // Check for one liners for functions. There'll be a closing brace w/o any newlines. Walk down the chunks.
       ref = pc;
 
-      if (  ref->Is(CT_FUNC_DEF)
-         && ref->GetParentType() == CT_NONE
+      if (  ref->Is(E_Token::CT_FUNC_DEF)
+         && ref->GetParentType() == E_Token::CT_NONE
          && ref->GetNext())
       {
          int found_brace = 0;                                 // Set if a close brace is found before a newline
 
-         while (  ref->IsNot(CT_NEWLINE)
+         while (  ref->IsNot(E_Token::CT_NEWLINE)
                && (ref = ref->GetNext())) // TODO: is the assignment of ref wanted here?, better move it to the loop
          {
-            if (ref->Is(CT_BRACE_CLOSE))
+            if (ref->Is(E_Token::CT_BRACE_CLOSE))
             {
                found_brace = 1;
                break;
@@ -1809,26 +1856,26 @@ static void add_func_header(E_Token type, const MemoryFile &fm)
       {
          // Bail if we change level or find an access specifier colon
          if (  ref->GetLevel() != pc->GetLevel()
-            || ref->Is(CT_ACCESS_COLON))
+            || ref->Is(E_Token::CT_ACCESS_COLON))
          {
             do_insert = true;
             break;
          }
 
          // If we hit an angle close, back up to the angle open
-         if (ref->Is(CT_ANGLE_CLOSE))
+         if (ref->Is(E_Token::CT_ANGLE_CLOSE))
          {
-            ref = ref->GetPrevType(CT_ANGLE_OPEN, ref->GetLevel(), E_Scope::PREPROC);
+            ref = ref->GetPrevType(E_Token::CT_ANGLE_OPEN, ref->GetLevel(), E_Scope::PREPROC);
             continue;
          }
 
          // Bail if we hit a preprocessor and cmt_insert_before_preproc is false
          if (ref->TestFlags(PCF_IN_PREPROC))
          {
-            tmp = ref->GetPrevType(CT_PREPROC, ref->GetLevel());
+            tmp = ref->GetPrevType(E_Token::CT_PREPROC, ref->GetLevel());
 
             if (  tmp->IsNotNullChunk()
-               && tmp->GetParentType() == CT_PP_IF)
+               && tmp->GetParentType() == E_Token::CT_PP_IF)
             {
                tmp = tmp->GetPrevNnl();
 
@@ -1851,8 +1898,8 @@ static void add_func_header(E_Token type, const MemoryFile &fm)
 
          if (  ref->GetLevel() == pc->GetLevel()
             && (  ref->TestFlags(PCF_IN_PREPROC)
-               || ref->Is(CT_SEMICOLON)
-               || ref->Is(CT_BRACE_CLOSE)))
+               || ref->Is(E_Token::CT_SEMICOLON)
+               || ref->Is(E_Token::CT_BRACE_CLOSE)))
          {
             do_insert = true;
             break;
@@ -1907,28 +1954,28 @@ static void add_msg_header(E_Token type, const MemoryFile &fm)
 
       while ((ref = ref->GetPrev())->IsNotNullChunk())
       {
-         // ignore the CT_TYPE token that is the result type
+         // ignore the E_Token::CT_TYPE token that is the result type
          if (  ref->GetLevel() != pc->GetLevel()
-            && (  ref->Is(CT_TYPE)
-               || ref->Is(CT_PTR_TYPE)))
+            && (  ref->Is(E_Token::CT_TYPE)
+               || ref->Is(E_Token::CT_PTR_TYPE)))
          {
             continue;
          }
 
          // If we hit a parentheses around return type, back up to the open parentheses
-         if (ref->Is(CT_PAREN_CLOSE))
+         if (ref->Is(E_Token::CT_PAREN_CLOSE))
          {
-            ref = ref->GetPrevType(CT_PAREN_OPEN, ref->GetLevel(), E_Scope::PREPROC);
+            ref = ref->GetPrevType(E_Token::CT_PAREN_OPEN, ref->GetLevel(), E_Scope::PREPROC);
             continue;
          }
 
          // Bail if we hit a preprocessor and cmt_insert_before_preproc is false
          if (ref->TestFlags(PCF_IN_PREPROC))
          {
-            tmp = ref->GetPrevType(CT_PREPROC, ref->GetLevel());
+            tmp = ref->GetPrevType(E_Token::CT_PREPROC, ref->GetLevel());
 
             if (  tmp->IsNotNullChunk()
-               && tmp->GetParentType() == CT_PP_IF)
+               && tmp->GetParentType() == E_Token::CT_PP_IF)
             {
                tmp = tmp->GetPrevNnl();
 
@@ -1944,7 +1991,7 @@ static void add_msg_header(E_Token type, const MemoryFile &fm)
 
          if (  ref->GetLevel() == pc->GetLevel()
             && (  ref->TestFlags(PCF_IN_PREPROC)
-               || ref->Is(CT_OC_SCOPE)))
+               || ref->Is(E_Token::CT_OC_SCOPE)))
          {
             ref = ref->GetPrev();
 
@@ -1988,7 +2035,7 @@ static void uncrustify_start(const deque<int> &data)
    // Get the column for the fragment indent
    if (cpd.frag)
    {
-      Chunk *pc = Chunk::GetHead();
+      Chunk const *pc = Chunk::GetHead();
 
       cpd.frag_cols = pc->GetOrigCol();
    }
@@ -2050,20 +2097,20 @@ void uncrustify_file(const MemoryFile &fm, FILE *pfout, const char *parsed_file,
    const deque<int> &data = fm.data;
 
    // Save off the encoding and whether a BOM is required
-   cpd.bom = fm.hasBom;
-   cpd.enc = fm.encoding;
+   cpd.hasBom   = fm.hasBom;
+   cpd.encoding = fm.encoding;
 
    if (  options::utf8_force()
-      || (  (cpd.enc == E_CharEncoding::BYTE)
+      || (  (cpd.encoding == E_CharEncoding::BYTES)
          && options::utf8_byte()))
    {
       log_rule_B("utf8_force");
       log_rule_B("utf8_byte");
-      cpd.enc = E_CharEncoding::UTF8;
+      cpd.encoding = E_CharEncoding::UTF8;
    }
    iarf_e av;
 
-   switch (cpd.enc)
+   switch (cpd.encoding)
    {
    case E_CharEncoding::UTF8:
       log_rule_B("utf8_bom");
@@ -2082,11 +2129,11 @@ void uncrustify_file(const MemoryFile &fm, FILE *pfout, const char *parsed_file,
 
    if (av == IARF_REMOVE)
    {
-      cpd.bom = false;
+      cpd.hasBom = false;
    }
    else if (av != IARF_IGNORE)
    {
-      cpd.bom = true;
+      cpd.hasBom = true;
    }
    // Check for embedded 0's (represents a decoding failure or corrupt file)
    size_t count_line   = 1;
@@ -2126,24 +2173,24 @@ void uncrustify_file(const MemoryFile &fm, FILE *pfout, const char *parsed_file,
    {
       log_rule_B("cmt_insert_function_header");
 
-      add_func_header(CT_FUNC_DEF, cpd.func_hdr);
+      add_func_header(E_Token::CT_FUNC_DEF, cpd.func_hdr);
 
       if (options::cmt_insert_before_ctor_dtor())
       {
-         add_func_header(CT_FUNC_CLASS_DEF, cpd.func_hdr);
+         add_func_header(E_Token::CT_FUNC_CLASS_DEF, cpd.func_hdr);
       }
    }
 
    if (!cpd.class_hdr.data.empty())
    {
       log_rule_B("cmt_insert_class_header");
-      add_func_header(CT_CLASS, cpd.class_hdr);
+      add_func_header(E_Token::CT_CLASS, cpd.class_hdr);
    }
 
    if (!cpd.oc_msg_hdr.data.empty())
    {
       log_rule_B("cmt_insert_oc_message_header");
-      add_msg_header(CT_OC_MSG_DECL, cpd.oc_msg_hdr);
+      add_msg_header(E_Token::CT_OC_MSG_DECL, cpd.oc_msg_hdr);
    }
    do_parent_for_pp();
 
@@ -2245,20 +2292,20 @@ void uncrustify_file(const MemoryFile &fm, FILE *pfout, const char *parsed_file,
       if (options::pos_bool() != TP_IGNORE)
       {
          log_rule_B("pos_bool");
-         newlines_chunk_pos(CT_BOOL, options::pos_bool());
+         newlines_chunk_pos(E_Token::CT_BOOL, options::pos_bool());
       }
 
       if (options::pos_compare() != TP_IGNORE)
       {
          log_rule_B("pos_compare");
-         newlines_chunk_pos(CT_COMPARE, options::pos_compare());
+         newlines_chunk_pos(E_Token::CT_COMPARE, options::pos_compare());
       }
 
       if (options::pos_conditional() != TP_IGNORE)
       {
          log_rule_B("pos_conditional");
-         newlines_chunk_pos(CT_COND_COLON, options::pos_conditional());
-         newlines_chunk_pos(CT_QUESTION, options::pos_conditional());
+         newlines_chunk_pos(E_Token::CT_COND_COLON, options::pos_conditional());
+         newlines_chunk_pos(E_Token::CT_QUESTION, options::pos_conditional());
       }
 
       if (  options::pos_comma() != TP_IGNORE
@@ -2266,29 +2313,29 @@ void uncrustify_file(const MemoryFile &fm, FILE *pfout, const char *parsed_file,
       {
          log_rule_B("pos_comma");
          log_rule_B("pos_enum_comma");
-         newlines_chunk_pos(CT_COMMA, options::pos_comma());
+         newlines_chunk_pos(E_Token::CT_COMMA, options::pos_comma());
       }
 
       if (options::pos_assign() != TP_IGNORE)
       {
          log_rule_B("pos_assign");
-         newlines_chunk_pos(CT_ASSIGN, options::pos_assign());
+         newlines_chunk_pos(E_Token::CT_ASSIGN, options::pos_assign());
       }
 
       if (options::pos_arith() != TP_IGNORE)
       {
          log_rule_B("pos_arith");
-         newlines_chunk_pos(CT_ARITH, options::pos_arith());
-         newlines_chunk_pos(CT_CARET, options::pos_arith());
+         newlines_chunk_pos(E_Token::CT_ARITH, options::pos_arith());
+         newlines_chunk_pos(E_Token::CT_CARET, options::pos_arith());
       }
 
       if (options::pos_shift() != TP_IGNORE)
       {
          log_rule_B("pos_shift");
-         newlines_chunk_pos(CT_SHIFT, options::pos_shift());
+         newlines_chunk_pos(E_Token::CT_SHIFT, options::pos_shift());
       }
-      newlines_class_colon_pos(CT_CLASS_COLON);
-      newlines_class_colon_pos(CT_CONSTR_COLON);
+      newlines_class_colon_pos(E_Token::CT_CLASS_COLON);
+      newlines_class_colon_pos(E_Token::CT_CONSTR_COLON);
 
       if (options::nl_squeeze_ifdef())
       {
@@ -2404,6 +2451,15 @@ void uncrustify_file(const MemoryFile &fm, FILE *pfout, const char *parsed_file,
             newlines_functions_remove_extra_blank_lines();
             newlines_remove_disallowed();
             first = false;
+         }
+
+         if (old_changes != cpd.changes)
+         {
+            // The lines split above only have an approximate column:
+            // re-indent them, so that the next align_all() sees their final
+            // columns. Do not apply the current alignments again: they were
+            // computed before the split, and align_all() redoes them.
+            indent_text(false);
          }
       }
       dump_step(dump_file, "Inside second while loop");
@@ -2522,7 +2578,7 @@ void uncrustify_end()
    cpd.did_newline = true;
    cpd.pp_level    = 0;
    cpd.changes     = 0;
-   cpd.in_preproc  = CT_NONE;
+   cpd.in_preproc  = E_Token::CT_NONE;
    memset(cpd.le_counts, 0, sizeof(cpd.le_counts));
    cpd.preproc_ncnl_count                     = 0;
    cpd.ifdef_over_whole_file                  = 0;
@@ -2532,13 +2588,14 @@ void uncrustify_end()
 
 const char *get_token_name(E_Token token)
 {
-   if (  token >= 0
-      && (token < static_cast<int> ARRAY_SIZE(token_names))
-      && (token_names[token] != nullptr))
+   unsigned short int token_idx = static_cast<unsigned short int>(token);
+
+   if (  (token_idx < static_cast<int> ARRAY_SIZE(token_names))
+      && (token_names[token_idx] != nullptr))
    {
-      return(token_names[token]);
+      return(token_names[token_idx]);
    }
-   return("???");
+   return("Unknown token");
 }
 
 
@@ -2555,7 +2612,7 @@ E_Token find_token_name(const char *text)
          }
       }
    }
-   return(CT_NONE);
+   return(E_Token::CT_NONE);
 }
 
 
@@ -2565,7 +2622,7 @@ E_Token find_token_name(const char *text)
  * @property, @protocol, etc. to detect if a C-Header file should be upgraded
  * to Objective-C.
  */
-static bool detect_oc_content(const std::vector<UINT8> &raw)
+static bool detect_oc_content(const std::vector<uint8_t> &raw)
 {
    // OC keywords to search for
    static const char   *oc_keywords[] =

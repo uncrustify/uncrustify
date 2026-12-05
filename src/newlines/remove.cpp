@@ -21,17 +21,17 @@ void newlines_remove_disallowed()
    LOG_FUNC_ENTRY();
 
    Chunk *pc = Chunk::GetHead();
-   Chunk *next;
 
    while ((pc = pc->GetNextNl())->IsNotNullChunk())
    {
+      Chunk const *next;
       LOG_FMT(LBLANKD, "%s(%d): orig line is %zu, orig col is %zu, <Newline>, nl is %zu\n",
               __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetNlCount());
 
       next = pc->GetNext();
 
       if (  next->IsNotNullChunk()
-         && !next->Is(CT_NEWLINE)
+         && !next->Is(E_Token::CT_NEWLINE)
          && !can_increase_nl(pc))
       {
          LOG_FMT(LBLANKD, "%s(%d): force to 1 orig line is %zu, orig col is %zu\n",

@@ -52,15 +52,15 @@ void Chunk::CopyFrom(const Chunk &o)
    m_prev   = Chunk::NullChunkPtr;
    m_parent = Chunk::NullChunkPtr;
 
-   m_str          = o.m_str;
-   m_trackingList = o.m_trackingList;
+   m_text            = o.m_text;
+   m_trackingList_SP = o.m_trackingList_SP;
 } // Chunk::CopyFrom
 
 
 void Chunk::Reset()
 {
-   m_type         = CT_NONE;
-   m_parentType   = CT_NONE;
+   m_type         = E_Token::CT_NONE;
+   m_parentType   = E_Token::CT_NONE;
    m_origLine     = 0;
    m_origCol      = 0;
    m_origColEnd   = 0;
@@ -86,14 +86,14 @@ void Chunk::Reset()
    m_parent = Chunk::NullChunkPtr;
 
    // for debugging purpose only
-   m_str.clear();
-   m_trackingList = nullptr;
+   m_text.clear();
+   m_trackingList_SP = nullptr;
 } // Chunk::Reset
 
 
 const char *Chunk::ElidedText(char *for_the_copy) const
 {
-   const char *test_it = Text();
+   const char *test_it = GetLogText();
 
    size_t     truncate_value = uncrustify::options::debug_truncate();
 
@@ -241,7 +241,7 @@ bool Chunk::IsOnSameLine(const Chunk *end) const
    while (  tmp->IsNotNullChunk()
          && tmp != end)
    {
-      if (tmp->Is(CT_NEWLINE))
+      if (tmp->Is(E_Token::CT_NEWLINE))
       {
          return(false);
       }
@@ -298,11 +298,11 @@ Chunk *Chunk::SearchPpa(const T_CheckFnPtr checkFn, const bool cond) const
       {
          // Bail if we run off the end of the preprocessor directive, but return
          // the token because the caller may need to know where the search ended
-         assert(pc->Is(CT_NEWLINE));
+         assert(pc->Is(E_Token::CT_NEWLINE));
          return(pc);
       }
 
-      if (pc->Is(CT_NL_CONT))
+      if (pc->Is(E_Token::CT_NL_CONT))
       {
          // Skip line continuation
          pc = pc->GetNext();
@@ -326,21 +326,21 @@ static void chunk_log_msg(const Chunk *chunk, const log_sev_t log, const char *s
    LOG_FMT(log, "%s orig line is %zu, orig col is %zu, ",
            str, chunk->GetOrigLine(), chunk->GetOrigCol());
 
-   if (chunk->Is(CT_NEWLINE))
+   if (chunk->Is(E_Token::CT_NEWLINE))
    {
       LOG_FMT(log, "<Newline>,\n");
    }
-   else if (chunk->Is(CT_VBRACE_OPEN))
+   else if (chunk->Is(E_Token::CT_VBRACE_OPEN))
    {
       LOG_FMT(log, "<VBRACE_OPEN>,\n");
    }
-   else if (chunk->Is(CT_VBRACE_CLOSE))
+   else if (chunk->Is(E_Token::CT_VBRACE_CLOSE))
    {
       LOG_FMT(log, "<VBRACE_CLOSE>,\n");
    }
    else
    {
-      LOG_FMT(log, "Text() is '%s', type is %s,\n", chunk->Text(), get_token_name(chunk->GetType()));
+      LOG_FMT(log, "text is '%s', type is %s,\n", chunk->GetLogText(), get_token_name(chunk->GetType()));
    }
 } // chunk_log_msg
 
@@ -414,16 +414,16 @@ void Chunk::Swap(Chunk *other)
 bool Chunk::IsAddress() const
 {
    if (  IsNotNullChunk()
-      && (  Is(CT_BYREF)
+      && (  Is(E_Token::CT_BYREF)
          || (  Len() == 1
-            && m_str[0] == '&'
-            && IsNot(CT_OPERATOR_VAL))))
+            && m_text[0] == '&'
+            && IsNot(E_Token::CT_OPERATOR_VAL))))
    {
       const Chunk *prevc = GetPrev();
 
       if (  TestFlags(PCF_IN_TEMPLATE)
-         && (  prevc->Is(CT_COMMA)
-            || prevc->Is(CT_ANGLE_OPEN)))
+         && (  prevc->Is(E_Token::CT_COMMA)
+            || prevc->Is(E_Token::CT_ANGLE_OPEN)))
       {
          return(false);
       }
@@ -458,7 +458,7 @@ bool Chunk::IsLastChunkOnLine() const
    }
 
    // if the next chunk is a newline then pc is the last chunk on its line
-   if (GetNext()->Is(CT_NEWLINE))
+   if (GetNext()->Is(E_Token::CT_NEWLINE))
    {
       return(true);
    }
@@ -466,7 +466,7 @@ bool Chunk::IsLastChunkOnLine() const
 } // Chunk::IsLastChunkOnLine
 
 
-void Chunk::SwapLines(Chunk *other)
+void Chunk::SwapLines(Chunk const *other)
 {
    // to swap lines we need to find the first chunk of the lines
    Chunk *pc1 = GetFirstChunkOnLine();
@@ -552,12 +552,12 @@ void Chunk::SetResetFlags(PcfFlags resetBits, PcfFlags setBits)
       {
          LOG_FMT(LSETFLG,
                  "%s(%d): %016llx^%016llx=%016llx\n"
-                 "%s(%d): orig line is %zu, orig col is %zu, Text() is '%s', type is %s,",
+                 "%s(%d): orig line is %zu, orig col is %zu, text is '%s', type is %s,",
                  __func__, __LINE__,
                  static_cast<PcfFlags::int_t>(m_flags),
                  static_cast<PcfFlags::int_t>(m_flags ^ newFlags),
                  static_cast<PcfFlags::int_t>(newFlags),
-                 __func__, __LINE__, m_origLine, m_origCol, Text(), get_token_name(m_type));
+                 __func__, __LINE__, m_origLine, m_origCol, GetLogText(), get_token_name(m_type));
          LOG_FMT(LSETFLG, "  parent type is %s,\n",
                  get_token_name(m_parentType));
          log_func_stack_inline(LSETFLG);
@@ -581,21 +581,28 @@ void Chunk::SetType(const E_Token token)
    {
       return;
    }
-   LOG_FMT(LSETTYP, "%s(%d): m_origLine is %zu, m_origCol is %zu, Text() is ",
+   LOG_FMT(LSETTYP, "%s(%d): m_origLine is %zu, m_origCol is %zu, text is ",
            __func__, __LINE__, m_origLine, m_origCol);
 
-   if (token == CT_NEWLINE)
+   if (token == E_Token::CT_NEWLINE)
    {
-      LOG_FMT(LSETTYP, "<Newline>\n");
+      LOG_FMT(LSETTYP, "<newline (NL)>");
+      Text() = "\n";
    }
-   else if (token == CT_WHITESPACE)
+   else if (token == E_Token::CT_NL_CONT)
    {
-      LOG_FMT(LSETTYP, "<white_space>\n");
+      LOG_FMT(LSETTYP, "<newline (NL CONT)>");
+      Text() = "\\\n";
+   }
+   else if (token == E_Token::CT_WHITESPACE)
+   {
+      LOG_FMT(LSETTYP, "<whitespace>");
    }
    else
    {
-      LOG_FMT(LSETTYP, "'%s'\n", Text());
+      LOG_FMT(LSETTYP, "'%s'", GetLogText());
    }
+   LOG_FMT(LSETTYP, ", len is %zu\n", Len());
    LOG_FMT(LSETTYP, "   m_type is %s, m_parentType is %s => token is %s\n",
            get_token_name(m_type), get_token_name(m_parentType), get_token_name(token));
    m_type = token;
@@ -611,16 +618,16 @@ void Chunk::SetParentType(const E_Token token)
    {
       return;
    }
-   LOG_FMT(LSETPAR, "%s(%d): orig line is %zu, orig col is %zu, Text() is ",
+   LOG_FMT(LSETPAR, "%s(%d): orig line is %zu, orig col is %zu, text is ",
            __func__, __LINE__, m_origLine, m_origCol);
 
-   if (token == CT_NEWLINE)
+   if (token == E_Token::CT_NEWLINE)
    {
       LOG_FMT(LSETPAR, "<Newline>\n");
    }
    else
    {
-      LOG_FMT(LSETPAR, "'%s'\n", Text());
+      LOG_FMT(LSETPAR, "'%s'\n", GetLogText());
    }
    LOG_FMT(LSETPAR, "   type is %s, parent type is %s => new parent type is %s\n",
            get_token_name(m_type), get_token_name(m_parentType), get_token_name(token));
@@ -676,10 +683,10 @@ Chunk *Chunk::GetNextNbsb() const
 {
    Chunk *pc = const_cast<Chunk *>(this);
 
-   while (  pc->Is(CT_TSQUARE)
-         || pc->Is(CT_SQUARE_OPEN))
+   while (  pc->Is(E_Token::CT_TSQUARE)
+         || pc->Is(E_Token::CT_SQUARE_OPEN))
    {
-      if (pc->Is(CT_SQUARE_OPEN))
+      if (pc->Is(E_Token::CT_SQUARE_OPEN))
       {
          pc = pc->GetClosingParen();
       }
@@ -693,10 +700,10 @@ Chunk *Chunk::GetPrevNbsb() const
 {
    Chunk *pc = const_cast<Chunk *>(this);
 
-   while (  pc->Is(CT_TSQUARE)
-         || pc->Is(CT_SQUARE_CLOSE))
+   while (  pc->Is(E_Token::CT_TSQUARE)
+         || pc->Is(E_Token::CT_SQUARE_CLOSE))
    {
-      if (pc->Is(CT_SQUARE_CLOSE))
+      if (pc->Is(E_Token::CT_SQUARE_CLOSE))
       {
          pc = pc->GetOpeningParen();
       }
@@ -730,9 +737,9 @@ Chunk *Chunk::SkipDcMember() const
    LOG_FUNC_ENTRY();
 
    Chunk       *pc  = const_cast<Chunk *>(this);
-   const Chunk *nxt = pc->Is(CT_DC_MEMBER) ? pc : pc->GetNextNcNnl(E_Scope::ALL);
+   const Chunk *nxt = pc->Is(E_Token::CT_DC_MEMBER) ? pc : pc->GetNextNcNnl(E_Scope::ALL);
 
-   while (nxt->Is(CT_DC_MEMBER))
+   while (nxt->Is(E_Token::CT_DC_MEMBER))
    {
       pc = nxt->GetNextNcNnl(E_Scope::ALL);
 
@@ -770,19 +777,19 @@ int Chunk::ComparePosition(const Chunk *other) const
 bool Chunk::IsOCForinOpenParen() const
 {
    if (  language_is_set(lang_flag_e::LANG_OC)
-      && Is(CT_SPAREN_OPEN)
-      && GetPrevNcNnl()->Is(CT_FOR))
+      && Is(E_Token::CT_SPAREN_OPEN)
+      && GetPrevNcNnl()->Is(E_Token::CT_FOR))
    {
       const Chunk *nxt = const_cast<Chunk *>(this);
 
       while (  nxt->IsNotNullChunk()
-            && nxt->IsNot(CT_SPAREN_CLOSE)
-            && nxt->IsNot(CT_IN))
+            && nxt->IsNot(E_Token::CT_SPAREN_CLOSE)
+            && nxt->IsNot(E_Token::CT_IN))
       {
          nxt = nxt->GetNextNcNnl();
       }
 
-      if (nxt->Is(CT_IN))
+      if (nxt->Is(E_Token::CT_IN))
       {
          return(true);
       }
@@ -798,51 +805,41 @@ bool Chunk::IsStringAndLevel(const char *str, const size_t len,
             || m_level == static_cast<size_t>(level))
          && Len() == len                                    // the length is as expected
          && (  (  caseSensitive
-               && memcmp(Text(), str, len) == 0)
+               && strncmp(GetLogText(), str, len) == 0)
             || (  !caseSensitive
-               && strncasecmp(Text(), str, len) == 0)));   // the strings are equal
+               && strncasecmp(GetLogText(), str, len) == 0)));   // the strings are equal
 } // Chunk::IsStringAndLevel
 
 
 Chunk *Chunk::GetClosingParen(E_Scope scope) const
 {
-   if (  Is(CT_PAREN_OPEN)
-      || Is(CT_SPAREN_OPEN)
-      || Is(CT_FPAREN_OPEN)
-      || Is(CT_TPAREN_OPEN)
-      || Is(CT_BRACE_OPEN)
-      || Is(CT_VBRACE_OPEN)
-      || Is(CT_ANGLE_OPEN)
-      || Is(CT_SQUARE_OPEN))
+   E_Token token = getMatchingToken(m_type, true);
+
+   if (token != E_Token::CT_NONE)
    {
-      return(GetNextType((E_Token)(m_type + 1), m_level, scope));
+      return(GetNextType(token, m_level, scope));
    }
-   return(const_cast<Chunk *>(this));
+   return(Chunk::NullChunkPtr);
 } // Chunk::GetClosingParen
 
 
 Chunk *Chunk::GetOpeningParen(E_Scope scope) const
 {
-   if (  Is(CT_PAREN_CLOSE)
-      || Is(CT_SPAREN_CLOSE)
-      || Is(CT_FPAREN_CLOSE)
-      || Is(CT_TPAREN_CLOSE)
-      || Is(CT_BRACE_CLOSE)
-      || Is(CT_VBRACE_CLOSE)
-      || Is(CT_ANGLE_CLOSE)
-      || Is(CT_SQUARE_CLOSE))
+   E_Token token = getMatchingToken(m_type, false);
+
+   if (token != E_Token::CT_NONE)
    {
-      return(GetPrevType((E_Token)(m_type - 1), m_level, scope));
+      return(GetPrevType(token, m_level, scope));
    }
-   return(const_cast<Chunk *>(this));
+   return(Chunk::NullChunkPtr);
 } // Chunk::GetOpeningParen
 
 
 bool Chunk::IsCppInheritanceAccessSpecifier() const
 {
    return(  language_is_set(lang_flag_e::LANG_CPP)
-         && (  Is(CT_ACCESS)
-            || Is(CT_QUALIFIER))
+         && (  Is(E_Token::CT_ACCESS)
+            || Is(E_Token::CT_QUALIFIER))
          && (  IsString("private")
             || IsString("protected")
             || IsString("public")));
@@ -851,23 +848,23 @@ bool Chunk::IsCppInheritanceAccessSpecifier() const
 
 bool Chunk::IsColon() const
 {
-   return(  Is(CT_ACCESS_COLON)
-         || Is(CT_ASM_COLON)
-         || Is(CT_BIT_COLON)
-         || Is(CT_CASE_COLON)
-         || Is(CT_CLASS_COLON)
-         || Is(CT_COLON)
-         || Is(CT_COND_COLON)
-         || Is(CT_CONSTR_COLON)
-         || Is(CT_CS_SQ_COLON)
-         || Is(CT_D_ARRAY_COLON)
-         || Is(CT_ENUM_COLON)
-         || Is(CT_FOR_COLON)
-         || Is(CT_LABEL_COLON)
-         || Is(CT_OC_COLON)
-         || Is(CT_OC_DICT_COLON)
-         || Is(CT_TAG_COLON)
-         || Is(CT_WHERE_COLON));
+   return(  Is(E_Token::CT_ACCESS_COLON)
+         || Is(E_Token::CT_ASM_COLON)
+         || Is(E_Token::CT_BIT_COLON)
+         || Is(E_Token::CT_CASE_COLON)
+         || Is(E_Token::CT_CLASS_COLON)
+         || Is(E_Token::CT_COLON)
+         || Is(E_Token::CT_COND_COLON)
+         || Is(E_Token::CT_CONSTR_COLON)
+         || Is(E_Token::CT_CS_SQ_COLON)
+         || Is(E_Token::CT_D_ARRAY_COLON)
+         || Is(E_Token::CT_ENUM_COLON)
+         || Is(E_Token::CT_FOR_COLON)
+         || Is(E_Token::CT_LABEL_COLON)
+         || Is(E_Token::CT_OC_COLON)
+         || Is(E_Token::CT_OC_DICT_COLON)
+         || Is(E_Token::CT_TAG_COLON)
+         || Is(E_Token::CT_WHERE_COLON));
 } // Chunk::IsColon
 
 
@@ -883,23 +880,36 @@ bool Chunk::IsDoxygenComment() const
       return(false);
    }
    // check the third character
-   const char *sComment = Text();
+   const char *sComment = GetLogText();
    return(  (sComment[2] == '/')
          || (sComment[2] == '!')
          || (sComment[2] == '@'));
 } // Chunk::IsDoxygenComment
 
 
+bool Chunk::IsDoxygenAfterMemberComment() const
+{
+   if (!IsComment())
+   {
+      return(false);
+   }
+   return(  GetText().startswith("//!<")
+         || GetText().startswith("///<")
+         || GetText().startswith("/*!<")
+         || GetText().startswith("/**<"));
+} // Chunk::IsDoxygenAfterMemberComment
+
+
 bool Chunk::IsTypeDefinition() const
 {
-   return(  Is(CT_TYPE)
-         || Is(CT_PTR_TYPE)
-         || Is(CT_BYREF)
-         || Is(CT_DC_MEMBER)
-         || Is(CT_QUALIFIER)
-         || Is(CT_STRUCT)
-         || Is(CT_ENUM)
-         || Is(CT_UNION));
+   return(  Is(E_Token::CT_TYPE)
+         || Is(E_Token::CT_PTR_TYPE)
+         || Is(E_Token::CT_BYREF)
+         || Is(E_Token::CT_DC_MEMBER)
+         || Is(E_Token::CT_QUALIFIER)
+         || Is(E_Token::CT_STRUCT)
+         || Is(E_Token::CT_ENUM)
+         || Is(E_Token::CT_UNION));
 } // Chunk::IsTypeDefinition
 
 
@@ -948,11 +958,21 @@ size_t Chunk::GetNlCountFiltered(LineSkipConfig &skip) const
          nl_count         -= consumed; // Reduce the count that will be returned
       }
       // Check the next chunk to determine what type of line this last remaining newline precedes.
-      Chunk *next = GetNext();
+      Chunk const *next = GetNext();
 
       // 2. Handle preprocessor lines (the line *after* the newline chunk)
       // We assume a newline precedes a single line type (PP, Comment, or regular code).
-      if (next->IsPreproc() && skip.pp_lines > 0)
+      // When pp_excludes_define is set, #define lines are NOT counted as PP lines because
+      // they are the alignment target itself, not an intervening directive.
+      // In the token stream a #define line starts with CT_PREPROC (#) followed by
+      // CT_PP_DEFINE (define), so we look one token ahead to distinguish it from other
+      // PP lines (#ifdef, #endif, #pragma, …).
+      const bool is_define_line = skip.pp_excludes_define
+                                  && next->Is(E_Token::CT_PREPROC)
+                                  && next->GetNext()->Is(E_Token::CT_PP_DEFINE);
+      const bool is_pp_line = next->IsPreproc() && !is_define_line;
+
+      if (is_pp_line && skip.pp_lines > 0)
       {
          --skip.pp_lines;
          --nl_count; // Consume this newline from the count
@@ -981,20 +1001,3 @@ size_t Chunk::GetNlCountFiltered(LineSkipConfig &skip) const
    }
    return(nl_count); // Return the count of newlines that *could not* be ignored by any budget
 } // Chunk::GetNlCountFiltered
-
-
-void shift_the_rest_of_the_line(Chunk *first)
-{
-   // shift all the tokens in this line to the right  Issue #3236
-   for (Chunk *temp = first; ; temp = temp->GetNext())
-   {
-      temp->SetColumn(temp->GetColumn() + 1);                         // Issue #3236
-      temp->SetOrigCol(temp->GetOrigCol() + 1);                       // Issue #3236
-      temp->SetOrigColEnd(temp->GetOrigColEnd() + 1);                 // Issue #3236
-
-      if (temp->Is(CT_NEWLINE))
-      {
-         break;
-      }
-   }
-} // shift_the_rest_of_the_line

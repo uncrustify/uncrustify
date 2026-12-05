@@ -21,7 +21,7 @@ constexpr static auto LCURRENT = LALBR;
 using namespace uncrustify;
 
 
-void align_init_brace(Chunk *start)
+void align_init_brace(Chunk const *start)
 {
    LOG_FUNC_ENTRY();
 
@@ -33,12 +33,12 @@ void align_init_brace(Chunk *start)
    LOG_FMT(LALBR, "%s(%d): start @ orig line is %zu, orig col is %zu\n",
            __func__, __LINE__, start->GetOrigLine(), start->GetOrigCol());
 
-   Chunk *pc       = start->GetNextNcNnl();
-   Chunk *pcSingle = scan_ib_line(pc);
+   Chunk       *pc       = start->GetNextNcNnl();
+   Chunk const *pcSingle = scan_ib_line(pc);
 
    if (  pcSingle->IsNullChunk()
-      || (  pcSingle->Is(CT_BRACE_CLOSE)
-         && pcSingle->GetParentType() == CT_ASSIGN))
+      || (  pcSingle->Is(E_Token::CT_BRACE_CLOSE)
+         && pcSingle->GetParentType() == E_Token::CT_ASSIGN))
    {
       // single line - nothing to do
       LOG_FMT(LALBR, "%s(%d): single line - nothing to do\n", __func__, __LINE__);
@@ -69,7 +69,7 @@ void align_init_brace(Chunk *start)
 
    if (  options::align_on_tabstop()
       && cpd.al_cnt >= 1
-      && (cpd.al[0].type == CT_ASSIGN))
+      && (cpd.al[0].type == E_Token::CT_ASSIGN))
    {
       cpd.al[0].col = align_tab_column(cpd.al[0].col);
    }
@@ -101,7 +101,7 @@ void align_init_brace(Chunk *start)
             if (  idx == 0
                && cpd.al_c99_array)
             {
-               Chunk *prev = pc->GetPrev();
+               Chunk const *prev = pc->GetPrev();
 
                if (prev->IsNewline())
                {
@@ -112,7 +112,7 @@ void align_init_brace(Chunk *start)
                     __func__, __LINE__, idx, cpd.al[idx].col);
             LOG_FMT(LALBR, "%s(%d): (idx is %zu) check %s vs %s -- [%s] to col %zu\n",
                     __func__, __LINE__,
-                    idx, get_token_name(pc->GetType()), get_token_name(cpd.al[idx].type), pc->Text(), cpd.al[idx].col);
+                    idx, get_token_name(pc->GetType()), get_token_name(cpd.al[idx].type), pc->GetLogText(), cpd.al[idx].col);
 
             if (num_token->IsNotNullChunk())
             {
@@ -121,14 +121,14 @@ void align_init_brace(Chunk *start)
                reindent_line(num_token, cpd.al[idx].col - col_diff);
                //LOG_FMT(LSYS, "-= %zu =- NUM indent [%s] col=%d diff=%d\n",
                //        num_token->GetOrigLine(),
-               //        num_token->Text(), cpd.al[idx - 1].col, col_diff);
+               //        num_token->GetLogText(), cpd.al[idx - 1].col, col_diff);
 
                num_token->SetFlagBits(PCF_WAS_ALIGNED);
                num_token = Chunk::NullChunkPtr;
             }
 
             // Comma's need to 'fall back' to the previous token
-            if (pc->Is(CT_COMMA))
+            if (pc->Is(E_Token::CT_COMMA))
             {
                next = pc->GetNext();
 
@@ -136,16 +136,16 @@ void align_init_brace(Chunk *start)
                {
                   //LOG_FMT(LSYS, "-= %zu =- indent [%s] col=%d len=%d\n",
                   //        next->GetOrigLine(),
-                  //        next->Text(), cpd.al[idx].col, cpd.al[idx].len);
+                  //        next->GetLogText(), cpd.al[idx].col, cpd.al[idx].len);
 
                   log_rule_B("align_number_right");
 
                   if (  (idx < (cpd.al_cnt - 1))
                      && options::align_number_right()
-                     && (  next->Is(CT_NUMBER_FP)
-                        || next->Is(CT_NUMBER)
-                        || next->Is(CT_POS)
-                        || next->Is(CT_NEG)))
+                     && (  next->Is(E_Token::CT_NUMBER_FP)
+                        || next->Is(E_Token::CT_NUMBER)
+                        || next->Is(E_Token::CT_POS)
+                        || next->Is(E_Token::CT_NEG)))
                   {
                      // Need to wait until the next match to indent numbers
                      num_token = next;
@@ -176,10 +176,10 @@ void align_init_brace(Chunk *start)
                   next = pc->GetNext();
 
                   if (  !next->IsNewline()
-                     && (  next->Is(CT_NUMBER_FP)
-                        || next->Is(CT_NUMBER)
-                        || next->Is(CT_POS)
-                        || next->Is(CT_NEG)))
+                     && (  next->Is(E_Token::CT_NUMBER_FP)
+                        || next->Is(E_Token::CT_NUMBER)
+                        || next->Is(E_Token::CT_POS)
+                        || next->Is(E_Token::CT_NEG)))
                   {
                      // Need to wait until the next match to indent numbers
                      num_token = next;

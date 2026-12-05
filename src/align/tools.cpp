@@ -15,13 +15,13 @@
 #include <cstdio>           // for fprintf
 
 
-Chunk *skip_c99_array(Chunk *sq_open)
+Chunk *skip_c99_array(Chunk const *sq_open)
 {
-   if (sq_open->Is(CT_SQUARE_OPEN))
+   if (sq_open->Is(E_Token::CT_SQUARE_OPEN))
    {
-      Chunk *tmp = sq_open->GetClosingParen()->GetNextNc();
+      Chunk const *tmp = sq_open->GetClosingParen()->GetNextNc();
 
-      if (tmp->Is(CT_ASSIGN))
+      if (tmp->Is(E_Token::CT_ASSIGN))
       {
          return(tmp->GetNextNc());
       }
@@ -33,15 +33,15 @@ Chunk *skip_c99_array(Chunk *sq_open)
 Chunk *scan_ib_line(Chunk *start)
 {
    LOG_FUNC_ENTRY();
-   Chunk  *prev_match = Chunk::NullChunkPtr;
-   size_t idx         = 0;
+   Chunk const *prev_match = Chunk::NullChunkPtr;
+   size_t      idx         = 0;
 
    // Skip past C99 "[xx] =" stuff
    Chunk *tmp = skip_c99_array(start);
 
    if (tmp->IsNotNullChunk())
    {
-      start->SetParentType(CT_TSQUARE);
+      start->SetParentType(E_Token::CT_TSQUARE);
       start            = tmp;
       cpd.al_c99_array = true;
    }
@@ -62,7 +62,7 @@ Chunk *scan_ib_line(Chunk *start)
          && pc->GetLevel() >= start->GetLevel())
    {
       //LOG_FMT(LSIB, "%s:     '%s'   col %d/%d line %zu\n", __func__,
-      //        pc->Text(), pc->GetColumn(), pc->GetOrigCol(), pc->GetOrigLine());
+      //        pc->GetLogText(), pc->GetColumn(), pc->GetOrigCol(), pc->GetOrigLine());
 
       Chunk *next = pc->GetNext();
 
@@ -71,10 +71,10 @@ Chunk *scan_ib_line(Chunk *start)
       {
          // do nothing
       }
-      else if (  pc->Is(CT_ASSIGN)
-              || pc->Is(CT_BRACE_OPEN)
-              || pc->Is(CT_BRACE_CLOSE)
-              || pc->Is(CT_COMMA))
+      else if (  pc->Is(E_Token::CT_ASSIGN)
+              || pc->Is(E_Token::CT_BRACE_OPEN)
+              || pc->Is(E_Token::CT_BRACE_CLOSE)
+              || pc->Is(E_Token::CT_COMMA))
       {
          size_t token_width = space_col_align(pc, next);
 
@@ -87,8 +87,8 @@ Chunk *scan_ib_line(Chunk *start)
             {
                LOG_FMT(LSIB, "%s(%d): Prepare the 'idx's\n", __func__, __LINE__);
             }
-            LOG_FMT(LSIB, "%s(%d):   New idx is %2.1zu, pc->GetColumn() is %2.1zu, Text() '%s', token_width is %zu, type is %s\n",
-                    __func__, __LINE__, idx, pc->GetColumn(), pc->Text(), token_width, get_token_name(pc->GetType()));
+            LOG_FMT(LSIB, "%s(%d):   New idx is %2.1zu, pc->GetColumn() is %2.1zu, text '%s', token_width is %zu, type is %s\n",
+                    __func__, __LINE__, idx, pc->GetColumn(), pc->GetLogText(), token_width, get_token_name(pc->GetType()));
             cpd.al[cpd.al_cnt].type = pc->GetType();
             cpd.al[cpd.al_cnt].col  = pc->GetColumn();
             cpd.al[cpd.al_cnt].len  = token_width;
@@ -130,7 +130,7 @@ Chunk *scan_ib_line(Chunk *start)
                else if (idx > 0)
                {
                   LOG_FMT(LSIB, "%s(%d): prev_match '%s', orig line is %zu, orig col is %zu\n",
-                          __func__, __LINE__, prev_match->Text(), prev_match->GetOrigLine(), prev_match->GetOrigCol());
+                          __func__, __LINE__, prev_match->GetLogText(), prev_match->GetOrigLine(), prev_match->GetOrigCol());
                   int min_col_diff = pc->GetColumn() - prev_match->GetColumn();
                   int cur_col_diff = cpd.al[idx].col - cpd.al[idx - 1].col;
 
@@ -158,14 +158,14 @@ void ib_shift_out(size_t idx, size_t num)
 {
    while (idx < cpd.al_cnt)
    {
-      bool  is_empty = false;                  // Issue #3786
-      Chunk *tmp     = cpd.al[idx].ref;
+      bool        is_empty = false;            // Issue #3786
+      Chunk const *tmp     = cpd.al[idx].ref;
 
-      if (tmp->Is(CT_BRACE_CLOSE))
+      if (tmp->Is(E_Token::CT_BRACE_CLOSE))
       {
-         Chunk *pre = tmp->GetPrev();
+         Chunk const *pre = tmp->GetPrev();
 
-         if (pre->Is(CT_COMMA))
+         if (pre->Is(E_Token::CT_COMMA))
          {
             is_empty = true;
          }
@@ -182,10 +182,10 @@ void ib_shift_out(size_t idx, size_t num)
 
 Chunk *step_back_over_member(Chunk *pc)
 {
-   Chunk *tmp = pc->GetPrevNcNnl();
+   Chunk const *tmp = pc->GetPrevNcNnl();
 
    // Skip over any class stuff: bool CFoo::bar()
-   while (tmp->Is(CT_DC_MEMBER))
+   while (tmp->Is(E_Token::CT_DC_MEMBER))
    {
       pc  = tmp->GetPrevNcNnl();
       tmp = pc->GetPrevNcNnl();

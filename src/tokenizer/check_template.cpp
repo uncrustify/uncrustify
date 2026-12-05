@@ -27,22 +27,35 @@ constexpr static auto LCURRENT = LTEMPL;
 using namespace uncrustify;
 
 
-bool invalid_open_angle_template(Chunk *prev)
+bool invalid_open_angle_template(Chunk const *prev)
 {
    if (prev->IsNullChunk())
    {
       return(false);
    }
+
+   // The outer template scan can reach operator() before tokenize_cleanup()
+   // combines its parentheses into a CT_OPERATOR_VAL token.
+   if (prev->Is(E_Token::CT_PAREN_CLOSE))
+   {
+      Chunk const *paren_open = prev->GetPrevNcNnl(E_Scope::PREPROC);
+
+      if (  paren_open->Is(E_Token::CT_PAREN_OPEN)
+         && paren_open->GetPrevNcNnl(E_Scope::PREPROC)->Is(E_Token::CT_OPERATOR))
+      {
+         return(false);
+      }
+   }
    // A template requires a word/type right before the open angle
    // It can also appear after the square brackets of a lambda
-   return(  prev->IsNot(CT_WORD)
-         && prev->IsNot(CT_TYPE)
-         && prev->IsNot(CT_COMMA)
-         && prev->IsNot(CT_QUALIFIER)
-         && prev->IsNot(CT_OPERATOR_VAL)
-         && prev->IsNot(CT_SQUARE_CLOSE)
-         && prev->IsNot(CT_TSQUARE)
-         && prev->GetParentType() != CT_OPERATOR);
+   return(  prev->IsNot(E_Token::CT_WORD)
+         && prev->IsNot(E_Token::CT_TYPE)
+         && prev->IsNot(E_Token::CT_COMMA)
+         && prev->IsNot(E_Token::CT_QUALIFIER)
+         && prev->IsNot(E_Token::CT_OPERATOR_VAL)
+         && prev->IsNot(E_Token::CT_SQUARE_CLOSE)
+         && prev->IsNot(E_Token::CT_TSQUARE)
+         && prev->GetParentType() != E_Token::CT_OPERATOR);
 }
 
 
@@ -52,14 +65,14 @@ Chunk *handle_double_angle_close(Chunk *pc)
 
    if (next->IsNotNullChunk())
    {
-      if (  pc->Is(CT_ANGLE_CLOSE)
-         && next->Is(CT_ANGLE_CLOSE)
-         && pc->GetParentType() == CT_NONE
+      if (  pc->Is(E_Token::CT_ANGLE_CLOSE)
+         && next->Is(E_Token::CT_ANGLE_CLOSE)
+         && pc->GetParentType() == E_Token::CT_NONE
          && (pc->GetOrigColEnd() + 1) == next->GetOrigCol()
-         && next->GetParentType() == CT_NONE)
+         && next->GetParentType() == E_Token::CT_NONE)
       {
-         pc->Str().append('>');
-         pc->SetType(CT_SHIFT);
+         pc->Text().append('>');
+         pc->SetType(E_Token::CT_SHIFT);
          pc->SetOrigColEnd(next->GetOrigColEnd());
 
          Chunk *tmp = next->GetNextNcNnl();
@@ -69,7 +82,7 @@ Chunk *handle_double_angle_close(Chunk *pc)
       else
       {
          // bug #663
-         pc->SetType(CT_COMPARE);
+         pc->SetType(E_Token::CT_COMPARE);
       }
    }
    return(next);
@@ -81,7 +94,7 @@ void check_template(Chunk *start, bool in_type_cast)
    LOG_FMT(LTEMPL, "%s(%d): orig line %zu, orig col %zu:\n",
            __func__, __LINE__, start->GetOrigLine(), start->GetOrigCol());
 
-   Chunk *prev = start->GetPrevNcNnl(E_Scope::PREPROC);
+   Chunk const *prev = start->GetPrevNcNnl(E_Scope::PREPROC);
 
    if (prev->IsNullChunk())
    {
@@ -90,9 +103,9 @@ void check_template(Chunk *start, bool in_type_cast)
    Chunk *end;
    Chunk *pc;
 
-   if (prev->Is(CT_TEMPLATE))
+   if (prev->Is(E_Token::CT_TEMPLATE))
    {
-      LOG_FMT(LTEMPL, "%s(%d): CT_TEMPLATE:\n", __func__, __LINE__);
+      LOG_FMT(LTEMPL, "%s(%d): E_Token::CT_TEMPLATE:\n", __func__, __LINE__);
 
       // We have: "template< ... >", which is a template declaration
       size_t level  = 1;
@@ -105,31 +118,31 @@ void check_template(Chunk *start, bool in_type_cast)
          LOG_FMT(LTEMPL, "%s(%d): type is %s, level is %zu\n",
                  __func__, __LINE__, get_token_name(pc->GetType()), level);
 
-         if (  (pc->GetStr()[0] == '>')
+         if (  (pc->GetText()[0] == '>')
             && (pc->Len() > 1))
          {
-            if (pc->GetStr()[1] == '=')                         // Issue #1462 and #2565
+            if (pc->GetText()[1] == '=')                         // Issue #1462 and #2565
             {
                LOG_FMT(LTEMPL, "%s(%d): do not split '%s' at orig line %zu, orig col %zu\n",
-                       __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+                       __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
             }
             else
             {
                LOG_FMT(LTEMPL, "%s(%d): {split '%s' at orig line %zu, orig col %zu}\n",
-                       __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+                       __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
                split_off_angle_close(pc);
             }
          }
 
-         if (pc->Is(CT_DECLTYPE))
+         if (pc->Is(E_Token::CT_DECLTYPE))
          {
             flag_cpp_decltype(pc);
          }
-         else if (pc->Is(CT_PAREN_OPEN))
+         else if (pc->Is(E_Token::CT_PAREN_OPEN))
          {
             ++parens;
          }
-         else if (pc->Is(CT_PAREN_CLOSE))
+         else if (pc->Is(E_Token::CT_PAREN_CLOSE))
          {
             --parens;
          }
@@ -180,7 +193,7 @@ void check_template(Chunk *start, bool in_type_cast)
        *
        * }
        *
-       * Finally, if we are inside an 'if' statement and hit a CT_BOOL,
+       * Finally, if we are inside an 'if' statement and hit a E_Token::CT_BOOL,
        * then it isn't a template.
        */
 
@@ -188,7 +201,7 @@ void check_template(Chunk *start, bool in_type_cast)
       {
          LOG_FMT(LTEMPL, "%s(%d): - after type %s + ( - Not a template\n",
                  __func__, __LINE__, get_token_name(prev->GetType()));
-         start->SetType(CT_COMPARE);
+         start->SetType(E_Token::CT_COMPARE);
          return;
       }
       LOG_FMT(LTEMPL, "%s(%d): - prev->GetType() is %s -\n",
@@ -201,19 +214,19 @@ void check_template(Chunk *start, bool in_type_cast)
 
       while (pc->IsNotNullChunk())
       {
-         if (  (  pc->Is(CT_SEMICOLON)
+         if (  (  pc->Is(E_Token::CT_SEMICOLON)
                && hit_semicolon)
-            || pc->Is(CT_SQUARE_CLOSE))
+            || pc->Is(E_Token::CT_SQUARE_CLOSE))
          {
             break;
          }
 
-         if (pc->Is(CT_DECLTYPE))
+         if (pc->Is(E_Token::CT_DECLTYPE))
          {
             flag_cpp_decltype(pc);
          }
 
-         if (pc->Is(CT_BRACE_OPEN))
+         if (pc->Is(E_Token::CT_BRACE_OPEN))
          {
             if (  !pc->TestFlags(PCF_IN_DECLTYPE)
                || !detect_cpp_braced_init_list(pc->GetPrev(), pc))
@@ -223,25 +236,28 @@ void check_template(Chunk *start, bool in_type_cast)
             flag_cpp_braced_init_list(pc->GetPrev(), pc);
          }
 
-         if (  pc->Is(CT_BRACE_CLOSE)
-            && pc->GetParentType() != CT_BRACED_INIT_LIST
+         if (  pc->Is(E_Token::CT_BRACE_CLOSE)
+            && pc->GetParentType() != E_Token::CT_BRACED_INIT_LIST
             && !pc->TestFlags(PCF_IN_DECLTYPE))
          {
             break;
          }
 
-         if (  pc->Is(CT_SEMICOLON)
+         if (  pc->Is(E_Token::CT_SEMICOLON)
             && !hit_semicolon)
          {
             hit_semicolon = true;
          }
 
-         if (  (  (  pc->Is(CT_IF)
-                  || pc->Is(CT_RETURN)
-                  || pc->Is(CT_WHILE)
-                  || pc->Is(CT_WHILE_OF_DO))
+         if (  (  (  pc->Is(E_Token::CT_IF)
+                  || pc->Is(E_Token::CT_RETURN)
+                  || pc->Is(E_Token::CT_CO_RETURN)
+                  || pc->Is(E_Token::CT_CO_AWAIT)
+                  || pc->Is(E_Token::CT_CO_YIELD)
+                  || pc->Is(E_Token::CT_WHILE)
+                  || pc->Is(E_Token::CT_WHILE_OF_DO))
                && !hit_semicolon)
-            || (  pc->Is(CT_FOR)
+            || (  pc->Is(E_Token::CT_FOR)
                && hit_semicolon))
          {
             in_if = true;
@@ -253,11 +269,11 @@ void check_template(Chunk *start, bool in_type_cast)
        * Scan forward to the angle close
        * If we have a comparison in there, then it can't be a template.
        */
-      const int max_token_count = 1024;
-      E_Token   tokens[max_token_count];
-      size_t    num_tokens = 1;
+      constexpr size_t MAX_TOKEN_COUNT{ 1024 };
+      E_Token          tokens[MAX_TOKEN_COUNT];
+      size_t           num_tokens = 1;
 
-      tokens[0] = CT_ANGLE_OPEN;
+      tokens[0] = E_Token::CT_ANGLE_OPEN;
 
       for (pc = start->GetNextNcNnl(E_Scope::PREPROC);
            pc->IsNotNullChunk();
@@ -268,17 +284,18 @@ void check_template(Chunk *start, bool in_type_cast)
 
          log_rule_B("tok_split_gte");
 
-         if (pc->Is(CT_BRACE_OPEN))                     // Issue #2886
+         if (pc->Is(E_Token::CT_BRACE_OPEN))                     // Issue #2886
          {
             // look for the closing brace
-            Chunk *A = pc->GetClosingParen();
+            Chunk const *A = pc->GetClosingParen();
             LOG_FMT(LTEMPL, "%s(%d): A orig line is %zu, orig col is %zu, type is %s\n",
                     __func__, __LINE__, A->GetOrigLine(), A->GetOrigCol(), get_token_name(A->GetType()));
             pc = A->GetNext();
          }
 
-         if (  (tokens[num_tokens - 1] == CT_ANGLE_OPEN)
-            && (pc->GetStr()[0] == '>')
+         if (  num_tokens > 0
+            && (tokens[num_tokens - 1] == E_Token::CT_ANGLE_OPEN)
+            && (pc->GetText()[0] == '>')
             && (pc->Len() > 1)
             && (  options::tok_split_gte()
                || (  (  pc->IsString(">>")
@@ -288,46 +305,57 @@ void check_template(Chunk *start, bool in_type_cast)
                         && in_type_cast)))))
          {
             LOG_FMT(LTEMPL, "%s(%d): {split '%s' at orig line %zu, orig col %zu}\n",
-                    __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+                    __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
 
             split_off_angle_close(pc);
          }
 
          if (pc->IsString("<"))
          {
-            if (  num_tokens > 0 && (tokens[num_tokens - 1] == CT_PAREN_OPEN)
-               && invalid_open_angle_template(pc->GetPrev()))
+            if (  num_tokens > 0 && (tokens[num_tokens - 1] == E_Token::CT_PAREN_OPEN)
+               && invalid_open_angle_template(pc->GetPrevNcNnl(E_Scope::PREPROC)))
             {
-               pc->SetType(CT_COMPARE); // Issue #3127
+               pc->SetType(E_Token::CT_COMPARE); // Issue #3127
             }
             else
             {
-               tokens[num_tokens] = CT_ANGLE_OPEN;
+               tokens[num_tokens] = E_Token::CT_ANGLE_OPEN;
                num_tokens++;
+
+               if (num_tokens >= MAX_TOKEN_COUNT)
+               {
+                  fprintf(stderr, "FATAL(1): The variable 'tokens' is too small,\n");
+                  fprintf(stderr, "   it should be bigger than %zu.\n", num_tokens);
+                  fprintf(stderr, "Please report this to the uncrustify project.\n");
+                  fflush(stderr);
+                  exit(EX_SOFTWARE);
+               }
             }
          }
          else if (pc->IsString(">"))
          {
-            if (num_tokens > 0 && (tokens[num_tokens - 1] == CT_PAREN_OPEN))
+            if (  num_tokens > 0
+               && (tokens[num_tokens - 1] == E_Token::CT_PAREN_OPEN))
             {
                handle_double_angle_close(pc);
             }
-            else if (--num_tokens == 0)
+            else if (  num_tokens > 0
+                    && --num_tokens == 0)
             {
                break;
             }
-            else if (tokens[num_tokens] != CT_ANGLE_OPEN)
+            else if (tokens[num_tokens] != E_Token::CT_ANGLE_OPEN)
             {
                break; // unbalanced parentheses
             }
          }
          else if (  in_if
-                 && (  pc->Is(CT_BOOL)
-                    || pc->Is(CT_COMPARE)))
+                 && (  pc->Is(E_Token::CT_BOOL)
+                    || pc->Is(E_Token::CT_COMPARE)))
          {
             break;
          }
-         else if (pc->Is(CT_BRACE_OPEN))
+         else if (pc->Is(E_Token::CT_BRACE_OPEN))
          {
             if (  !pc->TestFlags(PCF_IN_DECLTYPE)
                || !detect_cpp_braced_init_list(pc->GetPrev(), pc))
@@ -337,34 +365,39 @@ void check_template(Chunk *start, bool in_type_cast)
             auto brace_open  = pc->GetNextNcNnl();
             auto brace_close = brace_open->GetClosingParen();
 
-            brace_open->SetParentType(CT_BRACED_INIT_LIST);
-            brace_close->SetParentType(CT_BRACED_INIT_LIST);
+            brace_open->SetParentType(E_Token::CT_BRACED_INIT_LIST);
+            brace_close->SetParentType(E_Token::CT_BRACED_INIT_LIST);
          }
-         else if (  pc->Is(CT_BRACE_CLOSE)
-                 && pc->GetParentType() != CT_BRACED_INIT_LIST
+         else if (  pc->Is(E_Token::CT_BRACE_CLOSE)
+                 && pc->GetParentType() != E_Token::CT_BRACED_INIT_LIST
                  && !pc->TestFlags(PCF_IN_DECLTYPE))
          {
             break;
          }
-         else if (pc->Is(CT_SEMICOLON))
+         else if (pc->Is(E_Token::CT_SEMICOLON))
          {
             break;
          }
-         else if (pc->Is(CT_PAREN_OPEN))
+         else if (pc->Is(E_Token::CT_PAREN_OPEN))
          {
-            if (num_tokens >= max_token_count - 1)
-            {
-               break;
-            }
-            tokens[num_tokens] = CT_PAREN_OPEN;
+            tokens[num_tokens] = E_Token::CT_PAREN_OPEN;
             num_tokens++;
+
+            if (num_tokens >= MAX_TOKEN_COUNT)
+            {
+               fprintf(stderr, "FATAL(2): The variable 'tokens' is too small,\n");
+               fprintf(stderr, "   it should be bigger than %zu.\n", num_tokens);
+               fprintf(stderr, "Please report this to the uncrustify project.\n");
+               fflush(stderr);
+               exit(EX_SOFTWARE);
+            }
          }
-         else if (  pc->Is(CT_QUESTION)                    // Issue #2949
+         else if (  pc->Is(E_Token::CT_QUESTION)                    // Issue #2949
                  && language_is_set(lang_flag_e::LANG_CPP))
          {
             break;
          }
-         else if (pc->Is(CT_PAREN_CLOSE))
+         else if (pc->Is(E_Token::CT_PAREN_CLOSE))
          {
             if (num_tokens == 0)
             {
@@ -373,9 +406,8 @@ void check_template(Chunk *start, bool in_type_cast)
                log_flush(true);
                exit(EX_SOFTWARE);
             }
-            num_tokens--;
 
-            if (tokens[num_tokens] != CT_PAREN_OPEN)
+            if (tokens[--num_tokens] != E_Token::CT_PAREN_OPEN)
             {
                break;  // unbalanced parentheses
             }
@@ -385,34 +417,34 @@ void check_template(Chunk *start, bool in_type_cast)
       end = pc;
    }
 
-   if (end->Is(CT_ANGLE_CLOSE))
+   if (end->Is(E_Token::CT_ANGLE_CLOSE))
    {
       pc = end->GetNextNcNnl(E_Scope::PREPROC);
 
       if (  pc->IsNullChunk()
-         || pc->IsNot(CT_NUMBER))
+         || pc->IsNot(E_Token::CT_NUMBER))
       {
          LOG_FMT(LTEMPL, "%s(%d): Template detected\n", __func__, __LINE__);
          LOG_FMT(LTEMPL, "%s(%d):     from orig line %zu, orig col %zu\n",
                  __func__, __LINE__, start->GetOrigLine(), start->GetOrigCol());
          LOG_FMT(LTEMPL, "%s(%d):     to   orig line %zu, orig col %zu\n",
                  __func__, __LINE__, end->GetOrigLine(), end->GetOrigCol());
-         start->SetParentType(CT_TEMPLATE);
+         start->SetParentType(E_Token::CT_TEMPLATE);
 
          check_template_args(start, end);
 
-         end->SetParentType(CT_TEMPLATE);
+         end->SetParentType(E_Token::CT_TEMPLATE);
          end->SetFlagBits(PCF_IN_TEMPLATE);
          return;
       }
    }
    LOG_FMT(LTEMPL, "%s(%d): - Not a template: end = %s\n",
            __func__, __LINE__, (end->IsNotNullChunk() ? get_token_name(end->GetType()) : "<null>"));
-   start->SetType(CT_COMPARE);
+   start->SetType(E_Token::CT_COMPARE);
 } // check_template
 
 
-void check_template_arg(Chunk *start, Chunk *end)
+void check_template_arg(Chunk *start, Chunk const *end)
 {
    LOG_FMT(LTEMPL, "%s(%d): Template argument detected\n", __func__, __LINE__);
    LOG_FMT(LTEMPL, "%s(%d):     from orig line %zu, orig col %zu\n",
@@ -438,18 +470,21 @@ void check_template_arg(Chunk *start, Chunk *end)
       Chunk *next = pc->GetNextNcNnl(E_Scope::PREPROC);
       pc->SetFlagBits(PCF_IN_TEMPLATE);
 
-      if (  pc->Is(CT_DECLTYPE)
-         || pc->Is(CT_SIZEOF))
+      if (  pc->Is(E_Token::CT_DECLTYPE)
+         || pc->Is(E_Token::CT_SIZEOF)
+         || pc->Is(E_Token::CT_CO_AWAIT)
+         || pc->Is(E_Token::CT_CO_YIELD)
+         || pc->Is(E_Token::CT_CO_RETURN))
       {
          expressionIsNumeric = true;
          break;
       }
 
-      if (next->IsNot(CT_PAREN_OPEN))
+      if (next->IsNot(E_Token::CT_PAREN_OPEN))
       {
-         if (  pc->Is(CT_NUMBER)
-            || pc->Is(CT_ARITH)
-            || pc->Is(CT_SHIFT))
+         if (  pc->Is(E_Token::CT_NUMBER)
+            || pc->Is(E_Token::CT_ARITH)
+            || pc->Is(E_Token::CT_SHIFT))
          {
             expressionIsNumeric = true;
             break;
@@ -470,13 +505,16 @@ void check_template_arg(Chunk *start, Chunk *end)
          Chunk *next = pc->GetNextNcNnl(E_Scope::PREPROC);
          pc->SetFlagBits(PCF_IN_TEMPLATE);
 
-         Chunk *prev  = pc->GetPrevNcNnl(E_Scope::PREPROC);
-         Chunk *prev2 = prev->GetPrevNcNnl(E_Scope::PREPROC);
+         Chunk const *prev  = pc->GetPrevNcNnl(E_Scope::PREPROC);
+         Chunk const *prev2 = prev->GetPrevNcNnl(E_Scope::PREPROC);
 
-         if (  prev->Is(CT_ELLIPSIS)                 // Issue #3309
-            && prev2->Is(CT_TYPENAME))
+         if (  prev->Is(E_Token::CT_ELLIPSIS)                 // Issue #3309
+            && prev2->Is(E_Token::CT_TYPENAME))
          {
-            pc->SetType(CT_PARAMETER_PACK);
+            if (!pc->Is(E_Token::CT_ANGLE_CLOSE))
+            {
+               pc->SetType(E_Token::CT_PARAMETER_PACK);
+            }
          }
          else
          {
@@ -488,7 +526,7 @@ void check_template_arg(Chunk *start, Chunk *end)
 } // check_template_arg
 
 
-void check_template_args(Chunk *start, Chunk *end)
+void check_template_args(Chunk *start, Chunk const *end)
 {
    std::vector<E_Token> tokens;
 
@@ -501,7 +539,7 @@ void check_template_args(Chunk *start, Chunk *end)
    {
       switch (pc->GetType())
       {
-      case CT_COMMA:
+      case E_Token::CT_COMMA:
 
          if (tokens.empty())
          {
@@ -511,24 +549,24 @@ void check_template_args(Chunk *start, Chunk *end)
          }
          break;
 
-      case CT_ANGLE_OPEN:
-      case CT_PAREN_OPEN:
+      case E_Token::CT_ANGLE_OPEN:
+      case E_Token::CT_PAREN_OPEN:
          tokens.push_back(pc->GetType());
          break;
 
-      case CT_ANGLE_CLOSE:
+      case E_Token::CT_ANGLE_CLOSE:
 
          if (  !tokens.empty()
-            && tokens.back() == CT_ANGLE_OPEN)
+            && tokens.back() == E_Token::CT_ANGLE_OPEN)
          {
             tokens.pop_back();
          }
          break;
 
-      case CT_PAREN_CLOSE:
+      case E_Token::CT_PAREN_CLOSE:
 
          if (  !tokens.empty()
-            && tokens.back() == CT_PAREN_OPEN)
+            && tokens.back() == E_Token::CT_PAREN_OPEN)
          {
             tokens.pop_back();
          }

@@ -25,38 +25,39 @@ void newlines_squeeze_ifdef()
 {
    LOG_FUNC_ENTRY();
 
-   Chunk *pc;
+   Chunk const *pc;
 
    for (pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNextNcNnl())
    {
-      if (  pc->Is(CT_PREPROC)
+      if (  pc->Is(E_Token::CT_PREPROC)
          && (  pc->GetLevel() > 0
             || options::nl_squeeze_ifdef_top_level()))
       {
          log_rule_B("nl_squeeze_ifdef_top_level");
-         Chunk *ppr = pc->GetNext();
+         Chunk const *ppr = pc->GetNext();
 
-         if (  ppr->Is(CT_PP_IF)
-            || ppr->Is(CT_PP_ELSE)
-            || ppr->Is(CT_PP_ENDIF))
+         if (  ppr->Is(E_Token::CT_PP_IF)
+            || ppr->Is(E_Token::CT_PP_ELSE)
+            || ppr->Is(E_Token::CT_PP_ENDIF))
          {
             Chunk *pnl = Chunk::NullChunkPtr;
             Chunk *nnl = ppr->GetNextNl();
 
-            if (  ppr->Is(CT_PP_ELSE)
-               || ppr->Is(CT_PP_ENDIF))
+            if (  ppr->Is(E_Token::CT_PP_ELSE)
+               || ppr->Is(E_Token::CT_PP_ENDIF))
             {
                pnl = pc->GetPrevNl();
             }
-            Chunk *tmp1;
-            Chunk *tmp2;
 
             if (nnl->IsNotNullChunk())
             {
+               Chunk const *tmp1;
+
                if (pnl->IsNotNullChunk())
                {
                   if (pnl->GetNlCount() > 1)
                   {
+                     Chunk const *tmp2;
                      pnl->SetNlCount(1);
                      MARK_CHANGE();
 
@@ -68,8 +69,8 @@ void newlines_squeeze_ifdef()
                   }
                }
 
-               if (  ppr->Is(CT_PP_IF)
-                  || ppr->Is(CT_PP_ELSE))
+               if (  ppr->Is(E_Token::CT_PP_IF)
+                  || ppr->Is(E_Token::CT_PP_ELSE))
                {
                   if (nnl->GetNlCount() > 1)
                   {
@@ -98,7 +99,7 @@ void newlines_squeeze_paren_close()
       Chunk *next;
       Chunk *prev;
 
-      if (pc->Is(CT_NEWLINE))
+      if (pc->Is(E_Token::CT_NEWLINE))
       {
          prev = pc->GetPrev();
       }
@@ -113,18 +114,17 @@ void newlines_squeeze_paren_close()
          && next->IsParenClose()
          && prev->IsParenClose())
       {
-         Chunk *prev_op = prev->GetOpeningParen();
-         Chunk *next_op = next->GetOpeningParen();
-         bool  flag     = true;
-
-         Chunk *tmp = prev;
+         Chunk const *prev_op = prev->GetOpeningParen();
+         Chunk const *next_op = next->GetOpeningParen();
+         bool        flag     = true;
+         Chunk const *tmp     = prev;
 
          while (tmp->IsParenClose())
          {
             tmp = tmp->GetPrev();
          }
 
-         if (tmp->IsNot(CT_NEWLINE))
+         if (tmp->IsNot(E_Token::CT_NEWLINE))
          {
             flag = false;
          }
@@ -133,7 +133,7 @@ void newlines_squeeze_paren_close()
          {
             if (next_op->IsOnSameLine(prev_op))
             {
-               if (pc->Is(CT_NEWLINE))
+               if (pc->Is(E_Token::CT_NEWLINE))
                {
                   pc = next;
                }

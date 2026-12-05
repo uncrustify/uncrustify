@@ -10,6 +10,7 @@
 
 #include "align/align.h"
 #include "align/quick_align_again.h"
+#include "align/trailing_comments.h"
 #include "ifdef_over_whole_file.h"
 #include "options.h"
 #include "options_for_QT.h"
@@ -178,7 +179,7 @@ static size_t calc_indent_continue(const ParsingFrame &frm, size_t pse_tos);
 /**
  * Get candidate chunk first on line to which OC blocks can be indented against.
  */
-static Chunk *candidate_chunk_first_on_line(Chunk *pc);
+Chunk *candidate_chunk_first_on_line(Chunk const *pc);
 
 /**
  * We are on a '{' that has parent = OC_BLOCK_EXPR
@@ -198,17 +199,17 @@ static bool single_line_comment_indent_rule_applies(Chunk *start, bool forward);
  * returns true if semicolon on the same level ends any assign operations
  * false if next thing hit is not the end of an assign operation
  */
-static bool is_end_of_assignment(Chunk *pc, const ParsingFrame &frm);
+static bool is_end_of_assignment(Chunk const *pc, const ParsingFrame &frm);
 
 
-static void list_the_frm(Chunk *pc, const ParsingFrame &frm, int lineNumber);
+static void list_the_frm(Chunk const *pc, const ParsingFrame &frm, int lineNumber);
 
 
-static void list_the_frm(Chunk *pc, const ParsingFrame &frm, int lineNumber)
+static void list_the_frm(Chunk const *pc, const ParsingFrame &frm, int lineNumber)
 {
-   LOG_FMT(LINDPC, "%s(%d): (%d)\n", __func__, __LINE__, lineNumber);
-   LOG_FMT(LINDPC, "   -=[ pc orig line is %zu, orig col is %zu, Text() is '%s' ]=-, frm.size() is %zu\n",
-           pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), frm.size());
+   LOG_FMT(LINDPC, "%s(%d): (size is %zu), (%d)\n", __func__, __LINE__, frm.size(), lineNumber);
+   LOG_FMT(LINDPC, "   -=[ pc orig line is %zu, orig col is %zu, text is '%s' ]=-, frm.size() is %zu\n",
+           pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), frm.size());
 
    for (size_t ttidx = frm.size() - 1; ttidx > 0; ttidx--)
    {
@@ -216,7 +217,7 @@ static void list_the_frm(Chunk *pc, const ParsingFrame &frm, int lineNumber)
               ttidx,
               frm.at(ttidx).GetOpenChunk()->GetOrigLine(),
               frm.at(ttidx).GetOpenChunk()->GetOrigCol(),
-              frm.at(ttidx).GetOpenChunk()->Text(),
+              frm.at(ttidx).GetOpenChunk()->GetLogText(),
               get_token_name(frm.at(ttidx).GetOpenToken()),
               get_token_name(frm.at(ttidx).GetOpenChunk()->GetParentType()),
               frm.at(ttidx).GetIndentTmp(),
@@ -242,7 +243,7 @@ void indent_to_column(Chunk *pc, size_t column)
 }
 
 
-enum class align_mode_e : unsigned int
+enum class align_mode_e : size_t
 {
    SHIFT,     //! shift relative to the current column
    KEEP_ABS,  //! try to keep the original absolute column
@@ -267,8 +268,8 @@ void align_to_column(Chunk *pc, size_t column)
    {
       return;
    }
-   LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, orig col is %zu, Text() '%s', type is %s => column is %zu\n",
-           __func__, __LINE__, pc->GetOrigLine(), pc->GetColumn(), pc->Text(),
+   LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, orig col is %zu, text '%s', type is %s => column is %zu\n",
+           __func__, __LINE__, pc->GetOrigLine(), pc->GetColumn(), pc->GetLogText(),
            get_token_name(pc->GetType()), column);
 
    const int col_delta = column - pc->GetColumn();
@@ -293,7 +294,7 @@ void align_to_column(Chunk *pc, size_t column)
       auto almod = align_mode_e::SHIFT;
 
       if (  pc->IsComment()
-         && pc->GetParentType() != CT_COMMENT_EMBED)
+         && pc->GetParentType() != E_Token::CT_COMMENT_EMBED)
       {
          log_rule_B("indent_relative_single_line_comments");
          almod = (  pc->IsSingleLineComment()
@@ -303,8 +304,11 @@ void align_to_column(Chunk *pc, size_t column)
 
       if (almod == align_mode_e::KEEP_ABS)
       {
-         // Keep same absolute column
-         pc->SetColumn(max(pc->GetOrigCol(), min_col));
+         // Keep same absolute column, but not before the end of the previous
+         // chunk (when it is on a single line): min_col does not know the
+         // spaces kept larger than the minimum before the comment
+         const size_t prev_end = (prev->GetNlCount() == 0) ? prev->GetColumn() + min_delta : 0;
+         pc->SetColumn(max(pc->GetOrigCol(), max(min_col, prev_end)));
       }
       else if (almod == align_mode_e::KEEP_REL)
       {
@@ -326,7 +330,7 @@ void align_to_column(Chunk *pc, size_t column)
               __func__, __LINE__,
               (almod == align_mode_e::KEEP_ABS) ? "abs" :
               (almod == align_mode_e::KEEP_REL) ? "rel" : "sft",
-              pc->Text(), get_token_name(pc->GetType()), pc->GetOrigLine(), pc->GetColumn(), pc->GetOrigCol());
+              pc->GetLogText(), get_token_name(pc->GetType()), pc->GetOrigLine(), pc->GetColumn(), pc->GetOrigCol());
    } while (  pc->IsNotNullChunk()
            && pc->GetNlCount() == 0);
 } // align_to_column
@@ -336,25 +340,25 @@ static size_t token_indent(E_Token type)
 {
    switch (type)
    {
-   case CT_IF:
-   case CT_DO:
+   case E_Token::CT_IF:
+   case E_Token::CT_DO:
       return(3);
 
-   case CT_FOR:
-   case CT_ELSE:  // wacky, but that's what is wanted
+   case E_Token::CT_FOR:
+   case E_Token::CT_ELSE:  // wacky, but that's what is wanted
       return(4);
 
-   case CT_WHILE:
-   case CT_USING_STMT:
+   case E_Token::CT_WHILE:
+   case E_Token::CT_USING_STMT:
       return(6);
 
-   case CT_SWITCH:
+   case E_Token::CT_SWITCH:
       return(7);
 
-   case CT_ELSEIF:
+   case E_Token::CT_ELSEIF:
       return(8);
 
-   case CT_SYNCHRONIZED:
+   case E_Token::CT_SYNCHRONIZED:
       return(13);
 
    default:
@@ -371,10 +375,10 @@ static size_t token_indent(E_Token type)
    } while (false)
 
 
-static size_t get_indent_first_continue(Chunk *pc)
+static size_t get_indent_first_continue(Chunk const *pc)
 {
    log_rule_B("indent_ignore_first_continue");
-   Chunk *continuation = pc->GetNextType(CT_NEWLINE, pc->GetLevel());
+   Chunk const *continuation = pc->GetNextType(E_Token::CT_NEWLINE, pc->GetLevel());
 
    if (continuation->IsNotNullChunk())
    {
@@ -409,15 +413,15 @@ static size_t calc_indent_continue(const ParsingFrame &frm)
 }
 
 
-static Chunk *candidate_chunk_first_on_line(Chunk *pc)
+Chunk *candidate_chunk_first_on_line(Chunk const *pc)
 {
    Chunk *first = pc->GetFirstChunkOnLine();
 
    log_rule_B("indent_inside_ternary_operator");
 
    if (  options::indent_inside_ternary_operator()
-      && (  first->Is(CT_QUESTION)
-         || first->Is(CT_COND_COLON)))
+      && (  first->Is(E_Token::CT_QUESTION)
+         || first->Is(E_Token::CT_COND_COLON)))
    {
       return(first->GetNextNcNnl());
    }
@@ -447,34 +451,33 @@ static Chunk *oc_msg_block_indent(Chunk *pc, bool from_brace,
    }
 
    // // Check for star in ':^TYPE *(ARGS) {'. Issue 2477
-   if (tmp->Is(CT_PTR_TYPE))
+   if (tmp->Is(E_Token::CT_PTR_TYPE))
    {
       tmp = tmp->GetPrevNc();
    }
 
    // Check for type in ':^TYPE *(ARGS) {'. Issue 2482
-   if (tmp->Is(CT_TYPE))
+   if (tmp->Is(E_Token::CT_TYPE))
    {
       tmp = tmp->GetPrevNc();
    }
    // Check for caret in ':^TYPE *(ARGS) {'
    // Store the caret position
-   Chunk *caret_tmp = Chunk::NullChunkPtr;
 
    if (  tmp->IsNotNullChunk()
-      && tmp->GetType() == CT_OC_BLOCK_CARET)
+      && tmp->GetType() == E_Token::CT_OC_BLOCK_CARET)
    {
-      caret_tmp = tmp;
+      //caret_tmp = tmp; style (unreadVariable): Variable 'caret_tmp' is assigned a value that is never used.
    }
    else
    {
-      caret_tmp = tmp->GetPrevType(CT_OC_BLOCK_CARET);
-      tmp       = caret_tmp;
+      Chunk *caret_tmp = tmp->GetPrevType(E_Token::CT_OC_BLOCK_CARET);
+      tmp = caret_tmp;
    }
 
    // If we still cannot find caret then return first chunk on the line
    if (  tmp->IsNullChunk()
-      || tmp->IsNot(CT_OC_BLOCK_CARET))
+      || tmp->IsNot(E_Token::CT_OC_BLOCK_CARET))
    {
       return(candidate_chunk_first_on_line(pc));
    }
@@ -489,7 +492,7 @@ static Chunk *oc_msg_block_indent(Chunk *pc, bool from_brace,
    if (from_colon)
    {
       if (  tmp->IsNullChunk()
-         || tmp->IsNot(CT_OC_COLON))
+         || tmp->IsNot(E_Token::CT_OC_COLON))
       {
          return(candidate_chunk_first_on_line(pc));
       }
@@ -503,8 +506,8 @@ static Chunk *oc_msg_block_indent(Chunk *pc, bool from_brace,
    if (from_keyword)
    {
       if (  tmp->IsNullChunk()
-         || (  tmp->IsNot(CT_OC_MSG_NAME)
-            && tmp->IsNot(CT_OC_MSG_FUNC)))
+         || (  tmp->IsNot(E_Token::CT_OC_MSG_NAME)
+            && tmp->IsNot(E_Token::CT_OC_MSG_FUNC)))
       {
          return(candidate_chunk_first_on_line(pc));
       }
@@ -565,7 +568,7 @@ static void quick_indent_again()
       {
          continue;
       }
-      Chunk *tmp = pc->GetPrev();
+      Chunk const *tmp = pc->GetPrev();
 
       if (!tmp->IsNewline())
       {
@@ -575,14 +578,14 @@ static void quick_indent_again()
       indent_to_column(pc, col);
 
       LOG_FMT(LINDENTAG, "%s(%d): [%zu] indent [%s] to %zu based on [%s] @ %zu:%zu\n",
-              __func__, __LINE__, pc->GetOrigLine(), pc->Text(), col,
-              pc->GetIndentData().ref->Text(), pc->GetIndentData().ref->GetOrigLine(),
+              __func__, __LINE__, pc->GetOrigLine(), pc->GetLogText(), col,
+              pc->GetIndentData().ref->GetLogText(), pc->GetIndentData().ref->GetOrigLine(),
               pc->GetIndentData().ref->GetColumn());
    }
 }
 
 
-void indent_text()
+void indent_text(bool align_again)
 {
    LOG_FUNC_ENTRY();
    bool   did_newline = true;
@@ -612,13 +615,13 @@ void indent_text()
 
       // Mark continuation lines if absolute indentation is requested
       if (  options::indent_continue() < 0
-         && (  pc->Is(CT_PAREN_OPEN)
-            || pc->Is(CT_LPAREN_OPEN)
-            || pc->Is(CT_SPAREN_OPEN)
-            || pc->Is(CT_FPAREN_OPEN)
-            || pc->Is(CT_RPAREN_OPEN)
-            || pc->Is(CT_SQUARE_OPEN)
-            || pc->Is(CT_ANGLE_OPEN)))
+         && (  pc->Is(E_Token::CT_PAREN_OPEN)
+            || pc->Is(E_Token::CT_LPAREN_OPEN)
+            || pc->Is(E_Token::CT_SPAREN_OPEN)
+            || pc->Is(E_Token::CT_FPAREN_OPEN)
+            || pc->Is(E_Token::CT_RPAREN_OPEN)
+            || pc->Is(E_Token::CT_SQUARE_OPEN)
+            || pc->Is(E_Token::CT_ANGLE_OPEN)))
       {
          Chunk *next = pc->GetNext();
 
@@ -640,7 +643,7 @@ void indent_text()
                // This will prevent an additional level and frame to be
                // added to the current frame stack (issue 3105).
                LOG_FMT(LSPLIT, "%s(%d): set PCF_LINE_CONT for pc text '%s', orig line is %zu, orig col is %zu\n",
-                       __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+                       __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
 
                pc->SetFlagBits(PCF_CONT_LINE);
                Chunk *closing_paren = pc->GetClosingParen();
@@ -655,14 +658,14 @@ void indent_text()
       //  forces string literal to column-1 [Fix for 1246]
       log_rule_B("indent_col1_multi_string_literal");
 
-      if (  (pc->GetType() == CT_STRING_MULTI)
+      if (  (pc->GetType() == E_Token::CT_STRING_MULTI)
          && !language_is_set(lang_flag_e::LANG_OC)                      // Issue #1795
          && options::indent_col1_multi_string_literal())
       {
-         string str = pc->Text();
+         string str = pc->GetLogText();
 
          if (  (str[0] == '@')
-            && (pc->GetPrev()->GetType() == CT_NEWLINE))
+            && (pc->GetPrev()->GetType() == E_Token::CT_NEWLINE))
          {
             indent_column_set(1);
             reindent_line(pc, indent_column);
@@ -671,14 +674,14 @@ void indent_text()
          }
       }
 
-      if (pc->Is(CT_NEWLINE))
+      if (pc->Is(E_Token::CT_NEWLINE))
       {
          LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, <Newline>\n",
                  __func__, __LINE__, pc->GetOrigLine());
       }
-      else if (pc->Is(CT_NL_CONT))
+      else if (pc->Is(E_Token::CT_NL_CONT))
       {
-         LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, CT_NL_CONT\n",
+         LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, E_Token::CT_NL_CONT\n",
                  __func__, __LINE__, pc->GetOrigLine());
       }
       else
@@ -691,8 +694,8 @@ void indent_text()
       log_rule_B("use_options_overriding_for_qt_macros");
 
       if (  options::use_options_overriding_for_qt_macros()
-         && (  strcmp(pc->Text(), "SIGNAL") == 0
-            || strcmp(pc->Text(), "SLOT") == 0))
+         && (  strcmp(pc->GetLogText(), "SIGNAL") == 0
+            || strcmp(pc->GetLogText(), "SLOT") == 0))
       {
          LOG_FMT(LINDLINE, "%s(%d): orig line=%zu: type %s SIGNAL/SLOT found\n",
                  __func__, __LINE__, pc->GetOrigLine(), get_token_name(pc->GetType()));
@@ -709,12 +712,12 @@ void indent_text()
       {
          if (!in_func_def)
          {
-            Chunk *next = pc->GetNextNcNnl();
+            Chunk const *next = pc->GetNextNcNnl();
 
-            if (  pc->GetParentType() == CT_FUNC_DEF
-               || (  pc->Is(CT_COMMENT)
+            if (  pc->GetParentType() == E_Token::CT_FUNC_DEF
+               || (  pc->Is(E_Token::CT_COMMENT)
                   && next->IsNotNullChunk()
-                  && next->GetParentType() == CT_FUNC_DEF))
+                  && next->GetParentType() == E_Token::CT_FUNC_DEF))
             {
                in_func_def = true;
                frm.push(pc, __func__, __LINE__);
@@ -725,14 +728,14 @@ void indent_text()
          }
          else
          {
-            Chunk *prev = pc->GetPrev();
+            Chunk const *prev = pc->GetPrev();
 
-            if (  prev->Is(CT_BRACE_CLOSE)
-               && prev->GetParentType() == CT_FUNC_DEF)
+            if (  prev->Is(E_Token::CT_BRACE_CLOSE)
+               && prev->GetParentType() == E_Token::CT_FUNC_DEF)
             {
                in_func_def = false;
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
          }
@@ -746,32 +749,32 @@ void indent_text()
                && frm.top().GetInPreproc())
          {
             const E_Token type = frm.top().GetOpenToken();
-            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
             frm.pop(__func__, __LINE__, pc);
 
             /*
              * If we just removed an #endregion, then check to see if a
              * PP_REGION_INDENT entry is right below it
              */
-            if (  type == CT_PP_ENDREGION
-               && frm.top().GetOpenToken() == CT_PP_REGION_INDENT)
+            if (  type == E_Token::CT_PP_ENDREGION
+               && frm.top().GetOpenToken() == E_Token::CT_PP_REGION_INDENT)
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
          }
       }
-      else if (pc->Is(CT_PREPROC)) // #
+      else if (pc->Is(E_Token::CT_PREPROC)) // #
       {
          // Close out PP_IF_INDENT before playing with the parse frames
-         if (  frm.top().GetOpenToken() == CT_PP_IF_INDENT
-            && (  pc->GetParentType() == CT_PP_ENDIF
-               || pc->GetParentType() == CT_PP_ELSE))
+         if (  frm.top().GetOpenToken() == E_Token::CT_PP_IF_INDENT
+            && (  pc->GetParentType() == E_Token::CT_PP_ENDIF
+               || pc->GetParentType() == E_Token::CT_PP_ELSE))
          {
-            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
             frm.pop(__func__, __LINE__, pc);
          }
          ParsingFrame frmbkup = frm;
@@ -781,7 +784,7 @@ void indent_text()
          log_rule_B("pp_region_indent_code");
 
          if (  options::pp_region_indent_code()
-            && pc->GetParentType() == CT_PP_REGION)
+            && pc->GetParentType() == E_Token::CT_PP_REGION)
          {
             Chunk *next = pc->GetNext();
 
@@ -790,9 +793,9 @@ void indent_text()
                break;
             }
             // Hack to get the logs to look right
-            next->SetType(CT_PP_REGION_INDENT);
+            next->SetType(E_Token::CT_PP_REGION_INDENT);
             frm.push(next, __func__, __LINE__);
-            next->SetType(CT_PP_REGION);
+            next->SetType(E_Token::CT_PP_REGION);
 
             // Indent one level
             frm.top().SetIndent(frm.prev().GetIndent() + indent_size);
@@ -806,7 +809,7 @@ void indent_text()
          // If option set, remove indent inside switch statement
          log_rule_B("indent_switch_pp");
 
-         if (  frm.top().GetOpenToken() == CT_CASE
+         if (  frm.top().GetOpenToken() == E_Token::CT_CASE
             && !options::indent_switch_pp())
          {
             frm.push(pc, __func__, __LINE__);
@@ -823,8 +826,8 @@ void indent_text()
          log_rule_B("pp_if_indent_code");
 
          if (  options::pp_if_indent_code()
-            && (  pc->GetParentType() == CT_PP_IF
-               || pc->GetParentType() == CT_PP_ELSE))
+            && (  pc->GetParentType() == E_Token::CT_PP_IF
+               || pc->GetParentType() == E_Token::CT_PP_ELSE))
          {
             Chunk *next = pc->GetNext();
 
@@ -832,9 +835,9 @@ void indent_text()
             {
                break;
             }
-            int   should_indent_preproc = true;
-            int   should_ignore_preproc = false;
-            Chunk *preproc_next         = pc->GetNextNl();
+            int         should_indent_preproc = true;
+            int         should_ignore_preproc = false;
+            Chunk const *preproc_next         = pc->GetNextNl();
             preproc_next = preproc_next->GetNextNcNnlNet();
 
             /* Look ahead at what's on the line after the #if */
@@ -844,10 +847,10 @@ void indent_text()
             log_rule_B("pp_indent_extern");
 
             while (  preproc_next->IsNotNullChunk()
-                  && preproc_next->IsNot(CT_NEWLINE))
+                  && preproc_next->IsNot(E_Token::CT_NEWLINE))
             {
-               if (  (preproc_next->Is(CT_BRACE_OPEN))
-                  || (preproc_next->Is(CT_BRACE_CLOSE)))
+               if (  (preproc_next->Is(E_Token::CT_BRACE_OPEN))
+                  || (preproc_next->Is(E_Token::CT_BRACE_CLOSE)))
                {
                   if (options::pp_indent_brace() == 0)
                   {
@@ -860,11 +863,11 @@ void indent_text()
                      break;
                   }
                }
-               else if (  (  preproc_next->Is(CT_FUNC_DEF)
+               else if (  (  preproc_next->Is(E_Token::CT_FUNC_DEF)
                           && !options::pp_indent_func_def())
-                       || (  preproc_next->Is(CT_CASE)
+                       || (  preproc_next->Is(E_Token::CT_CASE)
                           && !options::pp_indent_case())
-                       || (  preproc_next->Is(CT_EXTERN)
+                       || (  preproc_next->Is(E_Token::CT_EXTERN)
                           && !options::pp_indent_extern()))
                {
                   should_indent_preproc = false;
@@ -878,7 +881,7 @@ void indent_text()
                // Hack to get the logs to look right
 
                const E_Token memtype = next->GetType();
-               next->SetType(CT_PP_IF_INDENT);
+               next->SetType(E_Token::CT_PP_IF_INDENT);
                frm.push(next, __func__, __LINE__);
                next->SetType(memtype);
 
@@ -909,13 +912,13 @@ void indent_text()
 
          if (options::indent_member_single())
          {
-            if (pc->GetParentType() == CT_PP_IF)
+            if (pc->GetParentType() == E_Token::CT_PP_IF)
             {
                // do nothing
             }
-            else if (pc->GetParentType() == CT_PP_ELSE)
+            else if (pc->GetParentType() == E_Token::CT_PP_ELSE)
             {
-               if (  frm.top().GetOpenToken() == CT_MEMBER
+               if (  frm.top().GetOpenToken() == E_Token::CT_MEMBER
                   && frm.top().GetPopChunk()->IsNotNullChunk()
                   && frm.top().GetOpenChunk() != frmbkup.top().GetOpenChunk())
                {
@@ -923,15 +926,15 @@ void indent_text()
 
                   if (tmp->IsNotNullChunk())
                   {
-                     if (  tmp->Is(CT_WORD)
-                        || tmp->Is(CT_TYPE))
+                     if (  tmp->Is(E_Token::CT_WORD)
+                        || tmp->Is(E_Token::CT_TYPE))
                      {
                         tmp = pc->GetNextNcNnlNpp();
                      }
-                     else if (  tmp->Is(CT_FUNC_CALL)
-                             || tmp->Is(CT_FPAREN_OPEN))
+                     else if (  tmp->Is(E_Token::CT_FUNC_CALL)
+                             || tmp->Is(E_Token::CT_FPAREN_OPEN))
                      {
-                        tmp = tmp->GetNextType(CT_FPAREN_CLOSE, tmp->GetLevel());
+                        tmp = tmp->GetNextType(E_Token::CT_FPAREN_CLOSE, tmp->GetLevel());
 
                         if (tmp->IsNotNullChunk())
                         {
@@ -946,10 +949,10 @@ void indent_text()
                   }
                }
             }
-            else if (pc->GetParentType() == CT_PP_ENDIF)
+            else if (pc->GetParentType() == E_Token::CT_PP_ENDIF)
             {
-               if (  frmbkup.top().GetOpenToken() == CT_MEMBER
-                  && frm.top().GetOpenToken() == CT_MEMBER)
+               if (  frmbkup.top().GetOpenToken() == E_Token::CT_MEMBER
+                  && frm.top().GetOpenToken() == E_Token::CT_MEMBER)
                {
                   frm.top().SetPopChunk(frmbkup.top().GetPopChunk());
                }
@@ -964,8 +967,8 @@ void indent_text()
          }
          frm.push(pp_next, __func__, __LINE__);
 
-         if (  pc->GetParentType() == CT_PP_DEFINE
-            || pc->GetParentType() == CT_PP_UNDEF)
+         if (  pc->GetParentType() == E_Token::CT_PP_DEFINE
+            || pc->GetParentType() == E_Token::CT_PP_UNDEF)
          {
             log_rule_B("pp_define_at_level");
             frm.top().SetIndentTmp(options::pp_define_at_level()
@@ -986,8 +989,8 @@ void indent_text()
             frm.top().SetIndentTab(frm.top().GetIndent());
             log_indent_tmp();
          }
-         else if (  (  pc->GetParentType() == CT_PP_PRAGMA
-                    || pc->GetParentType() == CT_PP_OTHER)
+         else if (  (  pc->GetParentType() == E_Token::CT_PP_PRAGMA
+                    || pc->GetParentType() == E_Token::CT_PP_OTHER)
                  && options::pp_define_at_level())
          {
             log_rule_B("pp_define_at_level");
@@ -998,7 +1001,7 @@ void indent_text()
             frm.top().SetIndentTab(frm.top().GetIndent());
             log_indent_tmp();
          }
-         else if (  pc->GetParentType() == CT_PP_INCLUDE
+         else if (  pc->GetParentType() == E_Token::CT_PP_INCLUDE
                  && options::pp_include_at_level())
          {
             log_rule_B("pp_include_at_level");
@@ -1011,9 +1014,9 @@ void indent_text()
          }
          else
          {
-            if (  (frm.prev().GetOpenToken() == CT_PP_REGION_INDENT)
-               || (  (frm.prev().GetOpenToken() == CT_PP_IF_INDENT)
-                  && (frm.top().GetOpenToken() != CT_PP_ENDIF)))
+            if (  (frm.prev().GetOpenToken() == E_Token::CT_PP_REGION_INDENT)
+               || (  (frm.prev().GetOpenToken() == E_Token::CT_PP_IF_INDENT)
+                  && (frm.top().GetOpenToken() != E_Token::CT_PP_ENDIF)))
             {
                frm.top().SetIndent(frm.prev(2).GetIndent());
                log_indent();
@@ -1028,16 +1031,16 @@ void indent_text()
 
             int val = 0;
 
-            if (  pc->GetParentType() == CT_PP_REGION
-               || pc->GetParentType() == CT_PP_ENDREGION)
+            if (  pc->GetParentType() == E_Token::CT_PP_REGION
+               || pc->GetParentType() == E_Token::CT_PP_ENDREGION)
             {
                log_rule_B("pp_indent_region");
                val = options::pp_indent_region();
                log_indent();
             }
-            else if (  pc->GetParentType() == CT_PP_IF
-                    || pc->GetParentType() == CT_PP_ELSE
-                    || pc->GetParentType() == CT_PP_ENDIF)
+            else if (  pc->GetParentType() == E_Token::CT_PP_IF
+                    || pc->GetParentType() == E_Token::CT_PP_ELSE
+                    || pc->GetParentType() == E_Token::CT_PP_ENDIF)
             {
                log_rule_B("pp_indent_if");
                val = options::pp_indent_if();
@@ -1061,12 +1064,12 @@ void indent_text()
 
       if (options::indent_xml_string() > 0)
       {
-         if (pc->Is(CT_STRING))
+         if (pc->Is(E_Token::CT_STRING))
          {
             if (  pc->Len() > 4
                && xml_indent > 0
-               && pc->GetStr()[1] == '<'
-               && pc->GetStr()[2] == '/')
+               && pc->GetText()[1] == '<'
+               && pc->GetText()[2] == '/')
             {
                log_rule_B("indent_xml_string");
                xml_indent -= options::indent_xml_string();
@@ -1091,23 +1094,23 @@ void indent_text()
          if (  !pc->IsCommentOrNewline()
             && frm.top().GetOpenLevel() > pc->GetLevel())
          {
-            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
             frm.pop(__func__, __LINE__, pc);
          }
 
          if (frm.top().GetOpenLevel() >= pc->GetLevel())
          {
             // process virtual braces closes (no text output)
-            if (  pc->Is(CT_VBRACE_CLOSE)
-               && frm.top().GetOpenToken() == CT_VBRACE_OPEN)
+            if (  pc->Is(E_Token::CT_VBRACE_CLOSE)
+               && frm.top().GetOpenToken() == E_Token::CT_VBRACE_OPEN)
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
                pc = pc->GetNext();
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
 
                if (pc->IsNullChunk())
                {
@@ -1116,14 +1119,14 @@ void indent_text()
                }
             }
 
-            if (  pc->Is(CT_BRACE_CLOSE)
-               && pc->GetParentType() == CT_ENUM)
+            if (  pc->Is(E_Token::CT_BRACE_CLOSE)
+               && pc->GetParentType() == E_Token::CT_ENUM)
             {
-               Chunk *prev_ncnl = pc->GetPrevNcNnl();
+               Chunk const *prev_ncnl = pc->GetPrevNcNnl();
                LOG_FMT(LINDLINE, "%s(%d): prev_ncnl is '%s', orig line is %zu, orig col is %zu\n",
-                       __func__, __LINE__, prev_ncnl->Text(), prev_ncnl->GetOrigLine(), prev_ncnl->GetOrigCol());
+                       __func__, __LINE__, prev_ncnl->GetLogText(), prev_ncnl->GetOrigLine(), prev_ncnl->GetOrigCol());
 
-               if (prev_ncnl->Is(CT_COMMA))
+               if (prev_ncnl->Is(E_Token::CT_COMMA))
                {
                   LOG_FMT(LINDLINE, "%s(%d): prev_ncnl is comma\n", __func__, __LINE__);
                }
@@ -1136,8 +1139,8 @@ void indent_text()
             // End any assign operations with a semicolon on the same level
             if (is_end_of_assignment(pc, frm))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
             // Pop Colon from stack in ternary operator
@@ -1147,85 +1150,87 @@ void indent_text()
             log_rule_B("indent_inside_ternary_operator");
 
             if (  options::indent_inside_ternary_operator()
-               && (frm.top().GetOpenToken() == CT_COND_COLON)
+               && (frm.top().GetOpenToken() == E_Token::CT_COND_COLON)
                && (  pc->IsSemicolon()
-                  || pc->Is(CT_COMMA)
-                  || pc->Is(CT_OC_MSG_NAME)
-                  || pc->Is(CT_SPAREN_CLOSE))) // Issue #1130, #1715
+                  || pc->Is(E_Token::CT_COMMA)
+                  || pc->Is(E_Token::CT_OC_MSG_NAME)
+                  || pc->Is(E_Token::CT_SPAREN_CLOSE))) // Issue #1130, #1715
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // End any assign operations with a semicolon on the same level
             if (  pc->IsSemicolon()
-               && (  (frm.top().GetOpenToken() == CT_IMPORT)
-                  || (frm.top().GetOpenToken() == CT_USING)))
+               && (  (frm.top().GetOpenToken() == E_Token::CT_IMPORT)
+                  || (frm.top().GetOpenToken() == E_Token::CT_USING)))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // End any custom macro-based open/closes
             if (  !token_used
-               && (frm.top().GetOpenToken() == CT_MACRO_OPEN)
-               && pc->Is(CT_MACRO_CLOSE))
+               && (frm.top().GetOpenToken() == E_Token::CT_MACRO_OPEN)
+               && pc->Is(E_Token::CT_MACRO_CLOSE))
             {
                token_used = true;
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // End any CPP/ObjC class colon stuff
-            if (  (  (frm.top().GetOpenToken() == CT_CLASS_COLON)
-                  || (frm.top().GetOpenToken() == CT_CONSTR_COLON))
-               && (  pc->Is(CT_BRACE_OPEN)
-                  || pc->Is(CT_OC_END)
-                  || pc->Is(CT_OC_SCOPE)
-                  || pc->Is(CT_OC_PROPERTY)
-                  || pc->Is(CT_TYPEDEF) // Issue #2675
-                  || pc->Is(CT_MACRO_OPEN)
-                  || pc->Is(CT_MACRO_CLOSE)
+            if (  (  (frm.top().GetOpenToken() == E_Token::CT_CLASS_COLON)
+                  || (frm.top().GetOpenToken() == E_Token::CT_CONSTR_COLON))
+               && (  pc->Is(E_Token::CT_BRACE_OPEN)
+                  || pc->Is(E_Token::CT_OC_END)
+                  || pc->Is(E_Token::CT_OC_SCOPE)
+                  || pc->Is(E_Token::CT_OC_PROPERTY)
+                  || pc->Is(E_Token::CT_TYPEDEF) // Issue #2675
+                  || pc->Is(E_Token::CT_MACRO_OPEN)
+                  || pc->Is(E_Token::CT_MACRO_CLOSE)
+                  || pc->Is(E_Token::CT_MACRO_NO_INDENT)
+                  || pc->Is(E_Token::CT_MACRO_NO_FMT_ARGS)
                   || (  language_is_set(lang_flag_e::LANG_OC)
                      && pc->IsComment()
-                     && pc->GetParentType() == CT_COMMENT_WHOLE) // Issue #2675
+                     && pc->GetParentType() == E_Token::CT_COMMENT_WHOLE) // Issue #2675
                   || pc->IsSemicolon()))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // End ObjC class colon stuff inside of generic definition (like Test<T1: id<T3>>)
-            if (  (frm.top().GetOpenToken() == CT_CLASS_COLON)
-               && pc->Is(CT_ANGLE_CLOSE)
-               && pc->GetParentType() == CT_OC_GENERIC_SPEC)
+            if (  (frm.top().GetOpenToken() == E_Token::CT_CLASS_COLON)
+               && pc->Is(E_Token::CT_ANGLE_CLOSE)
+               && pc->GetParentType() == E_Token::CT_OC_GENERIC_SPEC)
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // End Objc nested message and boxed array
             // TODO: ideally formatting would know which opens occurred on a line and group closes in the same manor
             if (  language_is_set(lang_flag_e::LANG_OC)
-               && pc->Is(CT_SQUARE_CLOSE)
-               && pc->GetParentType() == CT_OC_AT
+               && pc->Is(E_Token::CT_SQUARE_CLOSE)
+               && pc->GetParentType() == E_Token::CT_OC_AT
                && frm.top().GetOpenLevel() >= pc->GetLevel())
             {
-               size_t count = 1;
-               Chunk  *next = pc->GetNextNc();
+               size_t      count = 1;
+               Chunk const *next = pc->GetNextNc();
 
                while (  next->IsNotNullChunk()
-                     && (  (  next->Is(CT_BRACE_CLOSE)
-                           && next->GetParentType() == CT_OC_AT)
-                        || (  next->Is(CT_SQUARE_CLOSE)
-                           && next->GetParentType() == CT_OC_AT)
-                        || (  next->Is(CT_SQUARE_CLOSE)
-                           && next->GetParentType() == CT_OC_MSG)))
+                     && (  (  next->Is(E_Token::CT_BRACE_CLOSE)
+                           && next->GetParentType() == E_Token::CT_OC_AT)
+                        || (  next->Is(E_Token::CT_SQUARE_CLOSE)
+                           && next->GetParentType() == E_Token::CT_OC_AT)
+                        || (  next->Is(E_Token::CT_SQUARE_CLOSE)
+                           && next->GetParentType() == E_Token::CT_OC_MSG)))
                {
                   count++;
                   next = next->GetNextNc();
@@ -1236,7 +1241,7 @@ void indent_text()
                {
                   while (count-- > 0)
                   {
-                     if (frm.top().GetOpenToken() == CT_SQUARE_OPEN)
+                     if (frm.top().GetOpenToken() == E_Token::CT_SQUARE_OPEN)
                      {
                         if (frm.GetParenCount() == 0)
                         {
@@ -1247,8 +1252,8 @@ void indent_text()
                         }
                         frm.SetParenCount(frm.GetParenCount() - 1);
                      }
-                     LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                             __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+                     LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                             __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                      frm.pop(__func__, __LINE__, pc);
                   }
 
@@ -1257,8 +1262,8 @@ void indent_text()
                      // End any assign operations with a semicolon on the same level
                      if (is_end_of_assignment(next, frm))
                      {
-                        LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                                __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+                        LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                                __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                         frm.pop(__func__, __LINE__, pc);
                      }
                   }
@@ -1269,71 +1274,74 @@ void indent_text()
             }
 
             // a case is ended with another case or a close brace
-            if (  (frm.top().GetOpenToken() == CT_CASE)
-               && (  pc->Is(CT_BRACE_CLOSE)
-                  || pc->Is(CT_CASE)))
+            if (  (frm.top().GetOpenToken() == E_Token::CT_CASE)
+               && (  pc->Is(E_Token::CT_BRACE_CLOSE)
+                  || pc->Is(E_Token::CT_CASE)))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             if (frm.top().GetPopChunk()->IsNotNullChunk())
             {
-               LOG_FMT(LINDLINE, "%s(%d): pop_pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
+               LOG_FMT(LINDLINE, "%s(%d): pop_pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
                        __func__, __LINE__, frm.top().GetPopChunk()->GetOrigLine(), frm.top().GetPopChunk()->GetOrigCol(),
-                       frm.top().GetPopChunk()->Text(), get_token_name(frm.top().GetPopChunk()->GetType()));
+                       frm.top().GetPopChunk()->GetLogText(), get_token_name(frm.top().GetPopChunk()->GetType()));
             }
-            LOG_FMT(LINDLINE, "%s(%d):     pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d):     pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
 
-            if (  (frm.top().GetOpenToken() == CT_MEMBER)
+            if (  (frm.top().GetOpenToken() == E_Token::CT_MEMBER)
                && frm.top().GetPopChunk() == pc)
             {
-               LOG_FMT(LINDLINE, "%s(%d):     pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d):     pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
-            if (  (frm.top().GetOpenToken() == CT_LAMBDA)
-               && (  pc->Is(CT_SEMICOLON)
-                  || pc->Is(CT_COMMA)
-                  || pc->Is(CT_BRACE_OPEN)))
+            if (  (frm.top().GetOpenToken() == E_Token::CT_LAMBDA)
+               && (  pc->Is(E_Token::CT_SEMICOLON)
+                  || pc->Is(E_Token::CT_COMMA)
+                  || pc->Is(E_Token::CT_BRACE_OPEN)))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
             // a class scope is ended with another class scope or a close brace
             log_rule_B("indent_access_spec_body");
 
             if (  options::indent_access_spec_body()
-               && (frm.top().GetOpenToken() == CT_ACCESS)
-               && (  pc->Is(CT_BRACE_CLOSE)
-                  || pc->Is(CT_ACCESS)))
+               && (frm.top().GetOpenToken() == E_Token::CT_ACCESS)
+               && (  pc->Is(E_Token::CT_BRACE_CLOSE)
+                  || pc->Is(E_Token::CT_ACCESS)))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // return & throw are ended with a semicolon
             if (  pc->IsSemicolon()
-               && (  (frm.top().GetOpenToken() == CT_RETURN)
-                  || (frm.top().GetOpenToken() == CT_THROW)))
+               && (  (frm.top().GetOpenToken() == E_Token::CT_RETURN)
+                  || (frm.top().GetOpenToken() == E_Token::CT_CO_RETURN)
+                  || (frm.top().GetOpenToken() == E_Token::CT_CO_AWAIT)
+                  || (frm.top().GetOpenToken() == E_Token::CT_CO_YIELD)
+                  || (frm.top().GetOpenToken() == E_Token::CT_THROW)))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // an OC SCOPE ('-' or '+') ends with a semicolon or brace open
-            if (  (frm.top().GetOpenToken() == CT_OC_SCOPE)
+            if (  (frm.top().GetOpenToken() == E_Token::CT_OC_SCOPE)
                && (  pc->IsSemicolon()
-                  || pc->Is(CT_BRACE_OPEN)))
+                  || pc->Is(E_Token::CT_BRACE_OPEN)))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
@@ -1341,63 +1349,63 @@ void indent_text()
              * a typedef and an OC SCOPE ('-' or '+') ends with a semicolon or
              * brace open
              */
-            if (  (frm.top().GetOpenToken() == CT_TYPEDEF)
+            if (  (frm.top().GetOpenToken() == E_Token::CT_TYPEDEF)
                && (  pc->IsSemicolon()
                   || pc->IsParenOpen()
-                  || pc->Is(CT_BRACE_OPEN)))
+                  || pc->Is(E_Token::CT_BRACE_OPEN)))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // an SQL EXEC is ended with a semicolon
-            if (  (frm.top().GetOpenToken() == CT_SQL_EXEC)
+            if (  (frm.top().GetOpenToken() == E_Token::CT_SQL_EXEC)
                && pc->IsSemicolon())
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // an CLASS is ended with a semicolon or brace open
-            if (  (frm.top().GetOpenToken() == CT_CLASS)
-               && (  pc->Is(CT_CLASS_COLON)
-                  || pc->Is(CT_BRACE_OPEN)
+            if (  (frm.top().GetOpenToken() == E_Token::CT_CLASS)
+               && (  pc->Is(E_Token::CT_CLASS_COLON)
+                  || pc->Is(E_Token::CT_BRACE_OPEN)
                   || pc->IsSemicolon()))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
             log_rule_B("indent_oc_inside_msg_sel");
 
             // Pop OC msg selector stack
             if (  options::indent_oc_inside_msg_sel()
-               && (frm.top().GetOpenToken() != CT_SQUARE_OPEN)
+               && (frm.top().GetOpenToken() != E_Token::CT_SQUARE_OPEN)
                && frm.top().GetOpenLevel() >= pc->GetLevel()
-               && (  pc->Is(CT_OC_MSG_FUNC)
-                  || pc->Is(CT_OC_MSG_NAME))) // Issue #2658
+               && (  pc->Is(E_Token::CT_OC_MSG_FUNC)
+                  || pc->Is(E_Token::CT_OC_MSG_NAME))) // Issue #2658
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
 
             // Close out parenthesis and squares
-            if (  (frm.top().GetOpenToken() == (pc->GetType() - 1))
-               && (  pc->Is(CT_PAREN_CLOSE)
-                  || pc->Is(CT_LPAREN_CLOSE)                     // Issue #3054
-                  || pc->Is(CT_SPAREN_CLOSE)
-                  || pc->Is(CT_FPAREN_CLOSE)
-                  || pc->Is(CT_RPAREN_CLOSE)                     // Issue #3914
-                  || pc->Is(CT_SQUARE_CLOSE)
-                  || pc->Is(CT_ANGLE_CLOSE))
+            if (  (frm.top().GetOpenToken() == pc->GetOpeningParen()->GetType())
+               && (  pc->Is(E_Token::CT_PAREN_CLOSE)
+                  || pc->Is(E_Token::CT_LPAREN_CLOSE)                     // Issue #3054
+                  || pc->Is(E_Token::CT_SPAREN_CLOSE)
+                  || pc->Is(E_Token::CT_FPAREN_CLOSE)
+                  || pc->Is(E_Token::CT_RPAREN_CLOSE)                     // Issue #3914
+                  || pc->Is(E_Token::CT_SQUARE_CLOSE)
+                  || pc->Is(E_Token::CT_ANGLE_CLOSE))
                && (  !pc->TestFlags(PCF_CONT_LINE)
                   || options::indent_continue() >= 0))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
 
                if (frm.GetParenCount() == 0)
@@ -1418,7 +1426,7 @@ void indent_text()
 
       log_rule_B("indent_single_newlines");
 
-      if (  pc->Is(CT_NEWLINE)
+      if (  pc->Is(E_Token::CT_NEWLINE)
          && options::indent_single_newlines())
       {
          pc->SetNlColumn(indent_column);
@@ -1430,17 +1438,17 @@ void indent_text()
          list_the_frm(pc, frm, __LINE__);
       }
       char copy[1000];
-      LOG_FMT(LINDENT2, "%s(%d): orig line is %zu, orig col is %zu, column is %zu, Text() is '%s'\n",
+      LOG_FMT(LINDENT2, "%s(%d): orig line is %zu, orig col is %zu, column is %zu, text is '%s'\n",
               __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetColumn(), pc->ElidedText(copy));
 
       // Issue #672
-      if (  pc->Is(CT_BRACE_OPEN)
+      if (  pc->Is(E_Token::CT_BRACE_OPEN)
          && classFound)
       {
-         LOG_FMT(LINDENT, "%s(%d): CT_BRACE_OPEN found, CLOSE IT\n",
+         LOG_FMT(LINDENT, "%s(%d): E_Token::CT_BRACE_OPEN found, CLOSE IT\n",
                  __func__, __LINE__);
-         LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+         LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
          classFound = false;
       }
       /*
@@ -1462,35 +1470,35 @@ void indent_text()
       log_rule_B("indent_braces_no_func");
       log_rule_B("indent_braces_no_class");
       log_rule_B("indent_braces_no_struct");
-      const bool brace_indent = (  (  pc->Is(CT_BRACE_CLOSE)
-                                   || pc->Is(CT_BRACE_OPEN))
+      const bool brace_indent = (  (  pc->Is(E_Token::CT_BRACE_CLOSE)
+                                   || pc->Is(E_Token::CT_BRACE_OPEN))
                                 && options::indent_braces()
                                 && (  !options::indent_braces_no_func()
-                                   || pc->GetParentType() != CT_FUNC_DEF)
+                                   || pc->GetParentType() != E_Token::CT_FUNC_DEF)
                                 && (  !options::indent_braces_no_func()
-                                   || pc->GetParentType() != CT_FUNC_CLASS_DEF)
+                                   || pc->GetParentType() != E_Token::CT_FUNC_CLASS_DEF)
                                 && (  !options::indent_braces_no_class()
-                                   || pc->GetParentType() != CT_CLASS)
+                                   || pc->GetParentType() != E_Token::CT_CLASS)
                                 && (  !options::indent_braces_no_struct()
-                                   || pc->GetParentType() != CT_STRUCT));
+                                   || pc->GetParentType() != E_Token::CT_STRUCT));
       LOG_FMT(LINDENT, "%s(%d): brace_indent is %s\n",
               __func__, __LINE__, brace_indent ? "true" : "false");
 
-      if (pc->Is(CT_BRACE_CLOSE))
+      if (pc->Is(E_Token::CT_BRACE_CLOSE))
       {
          if (language_is_set(lang_flag_e::LANG_OC))
          {
-            if (  frm.top().GetOpenToken() == CT_BRACE_OPEN
+            if (  frm.top().GetOpenToken() == E_Token::CT_BRACE_OPEN
                && frm.top().GetOpenLevel() >= pc->GetLevel())
             {
-               size_t count = 1;
-               Chunk  *next = pc->GetNextNc();
+               size_t      count = 1;
+               Chunk const *next = pc->GetNextNc();
 
                while (  next->IsNotNullChunk()
-                     && (  (  next->Is(CT_BRACE_CLOSE)
-                           && next->GetParentType() == CT_OC_AT)
-                        || (  next->Is(CT_SQUARE_CLOSE)
-                           && next->GetParentType() == CT_OC_AT)))
+                     && (  (  next->Is(E_Token::CT_BRACE_CLOSE)
+                           && next->GetParentType() == E_Token::CT_OC_AT)
+                        || (  next->Is(E_Token::CT_SQUARE_CLOSE)
+                           && next->GetParentType() == E_Token::CT_OC_AT)))
                {
                   count++;
                   next = next->GetNextNc();
@@ -1500,8 +1508,8 @@ void indent_text()
                // End Objc nested boxed dictionary
                // TODO: ideally formatting would know which opens occurred on a line and group closes in the same manor
                if (  count > 0
-                  && pc->Is(CT_BRACE_CLOSE)
-                  && pc->GetParentType() == CT_OC_AT)
+                  && pc->Is(E_Token::CT_BRACE_CLOSE)
+                  && pc->GetParentType() == E_Token::CT_OC_AT)
                {
                   if (frm.top().GetIndentData().ref)
                   {
@@ -1545,8 +1553,8 @@ void indent_text()
                      pc->IndentData().ref   = frm.top().GetIndentData().ref;
                      pc->IndentData().delta = 0;
                   }
-                  LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                          __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+                  LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                          __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                   frm.pop(__func__, __LINE__, pc);
                }
             }
@@ -1561,12 +1569,12 @@ void indent_text()
                pc->IndentData().ref   = frm.top().GetIndentData().ref;
                pc->IndentData().delta = 0;
             }
-            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
             frm.pop(__func__, __LINE__, pc);
          }
       }
-      else if (pc->Is(CT_VBRACE_OPEN))
+      else if (pc->Is(E_Token::CT_VBRACE_OPEN))
       {
          frm.push(pc, __func__, __LINE__);
 
@@ -1576,6 +1584,12 @@ void indent_text()
          if (indent_size > iMinIndent)
          {
             iMinIndent = indent_size;
+         }
+
+         if (options::indent_unbraced_body() != 0)
+         {
+            log_rule_B("indent_unbraced_body");
+            iMinIndent = options::indent_unbraced_body();
          }
          size_t iNewIndent = frm.prev().GetIndent() + iMinIndent;
 
@@ -1594,33 +1608,35 @@ void indent_text()
          // Always indent on virtual braces
          indent_column_set(frm.top().GetIndentTmp());
       }
-      else if (  pc->Is(CT_BRACE_OPEN)
-              && pc->GetNext()->IsNot(CT_NAMESPACE))
+      else if (  pc->Is(E_Token::CT_BRACE_OPEN)
+              && pc->GetNext()->IsNot(E_Token::CT_NAMESPACE))
       {
-         LOG_FMT(LINDENT2, "%s(%d): orig line is %zu, orig col is %zu, Text() is '%s'\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
+         LOG_FMT(LINDENT2, "%s(%d): orig line is %zu, orig col is %zu, text is '%s'\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
          frm.push(pc, __func__, __LINE__);
 
          log_rule_B("indent_macro_brace");
 
          if (  !options::indent_macro_brace()
-            && frm.prev().GetOpenToken() == CT_PP_DEFINE
+            && frm.prev().GetOpenToken() == E_Token::CT_PP_DEFINE
             && frm.prev().GetOpenLine() == frm.top().GetOpenLine())
          {
             LOG_FMT(LINDENT2, "%s(%d): indent_macro_brace\n", __func__, __LINE__);
          }
          else if (  options::indent_cpp_lambda_body()
-                 && pc->GetParentType() == CT_CPP_LAMBDA)
+                 && pc->GetParentType() == E_Token::CT_CPP_LAMBDA)
          {
             log_rule_B("indent_cpp_lambda_body");
             frm.top().SetBraceIndent(frm.prev().GetIndent());
 
-            Chunk *head     = frm.top().GetOpenChunk()->GetPrevNcNnlNpp();
-            Chunk *tail     = Chunk::NullChunkPtr;
-            Chunk *frm_prev = frm.prev().GetOpenChunk();
-            bool  enclosure = (  frm_prev->GetParentType() != CT_FUNC_DEF           // Issue #3407
-                              && frm_prev != frm_prev->GetClosingParen());
-            bool  linematch = true;
+            Chunk const *head         = frm.top().GetOpenChunk()->GetPrevNcNnlNpp();
+            Chunk const *tail         = Chunk::NullChunkPtr;
+            Chunk const *frm_prev     = frm.prev().GetOpenChunk();
+            Chunk const *frmPrevClose = frm_prev->GetClosingParen();
+            bool        enclosure     = (  frm_prev->GetParentType() != E_Token::CT_FUNC_DEF // Issue #3407
+                                        && frmPrevClose->IsNotNullChunk()
+                                        && frm_prev != frmPrevClose);
+            bool linematch = true;
 
             for (auto it = frm.rbegin(); it != frm.rend() && tail->IsNullChunk(); ++it)
             {
@@ -1628,7 +1644,7 @@ void indent_text()
                {
                   linematch &= it->GetOpenChunk()->IsOnSameLine(head);
                }
-               Chunk *match = it->GetOpenChunk()->GetClosingParen();
+               Chunk const *match = it->GetOpenChunk()->GetClosingParen();
 
                if (match->IsNullChunk())
                {
@@ -1659,7 +1675,7 @@ void indent_text()
 
             for (auto it = frm.rbegin(); it != frm.rend() && tail->IsNotNullChunk(); ++it)
             {
-               if (!it->GetOpenChunk()->Is(CT_FPAREN_OPEN))
+               if (!it->GetOpenChunk()->Is(E_Token::CT_FPAREN_OPEN))
                {
                   continue;
                }
@@ -1676,21 +1692,24 @@ void indent_text()
             // 2a. If it's an assignment, check that both sides of the assignment operator are on the same line
             // 2b. If it's inside some closure, check that all the frames are on the same line,
             //     and it is in the top level closure, and indent_continue is non-zero
-            bool sameLine = frm.top().GetOpenChunk()->GetClosingParen()->IsOnSameLine(tail);
+            Chunk const *frmPrevOpen = frm.prev().GetOpenChunk();
+            Chunk const *frmTopOpen  = frm.top().GetOpenChunk();
+            Chunk const *frmTopClose = frm.top().GetOpenChunk()->GetClosingParen();
+            bool        sameLine     = frmTopClose->IsNotNullChunk() && frmTopClose->IsOnSameLine(tail);
 
-            bool isAssignSameLine =
+            bool        isAssignSameLine =
                !enclosure
                && options::align_assign_span() == 0
                && !options::indent_align_assign()
-               && frm.prev().GetOpenChunk()->GetPrevNcNnlNpp()->IsOnSameLine(frm.prev().GetOpenChunk())
-               && frm.prev().GetOpenChunk()->IsOnSameLine(frm.prev().GetOpenChunk()->GetNextNcNnlNpp());
+               && frmPrevOpen->GetPrevNcNnlNpp()->IsOnSameLine(frmPrevOpen)
+               && frmPrevOpen->IsOnSameLine(frmPrevOpen->GetNextNcNnlNpp());
 
             bool closureSameLineTopLevel =
                (options::indent_continue() > 0)
                && enclosure
                && linematch
                && toplevel
-               && frm.top().GetOpenChunk()->GetClosingParen()->IsOnSameLine(frm.top().GetOpenChunk());
+               && frmTopClose->IsNotNullChunk() && frmTopClose->IsOnSameLine(frmTopOpen);
 
             if (  sameLine
                && (  (isAssignSameLine)
@@ -1718,7 +1737,7 @@ void indent_text()
          }
          else if (  language_is_set(lang_flag_e::LANG_CPP)
                  && options::indent_cpp_lambda_only_once()
-                 && (pc->GetParentType() == CT_CPP_LAMBDA))
+                 && (pc->GetParentType() == E_Token::CT_CPP_LAMBDA))
          {
             // test example cpp:30756
             log_rule_B("indent_cpp_lambda_only_once");
@@ -1752,8 +1771,8 @@ void indent_text()
          else if (  (  language_is_set(lang_flag_e::LANG_CS)
                     || language_is_set(lang_flag_e::LANG_JAVA))
                  && options::indent_cs_delegate_brace()
-                 && (  pc->GetParentType() == CT_LAMBDA
-                    || pc->GetParentType() == CT_DELEGATE))
+                 && (  pc->GetParentType() == E_Token::CT_LAMBDA
+                    || pc->GetParentType() == E_Token::CT_DELEGATE))
          {
             log_rule_B("indent_cs_delegate_brace");
             frm.top().SetBraceIndent(1 + (pc->GetBraceLevel() + 1) * indent_size);
@@ -1771,8 +1790,8 @@ void indent_text()
                     || language_is_set(lang_flag_e::LANG_JAVA))
                  && !options::indent_cs_delegate_brace()
                  && !options::indent_align_paren()
-                 && (  pc->GetParentType() == CT_LAMBDA
-                    || pc->GetParentType() == CT_DELEGATE))
+                 && (  pc->GetParentType() == E_Token::CT_LAMBDA
+                    || pc->GetParentType() == E_Token::CT_DELEGATE))
          {
             log_rule_B("indent_cs_delegate_brace");
             log_rule_B("indent_align_paren");
@@ -1794,7 +1813,7 @@ void indent_text()
          }
          else if (  !options::indent_paren_open_brace()
                  && !language_is_set(lang_flag_e::LANG_CS)
-                 && pc->GetParentType() == CT_CPP_LAMBDA
+                 && pc->GetParentType() == E_Token::CT_CPP_LAMBDA
                  && (  pc->TestFlags(PCF_IN_FCN_DEF)
                     || pc->TestFlags(PCF_IN_FCN_CTOR)) // Issue #2152
                  && pc->GetNextNc()->IsNewline())
@@ -1802,7 +1821,7 @@ void indent_text()
             log_rule_B("indent_paren_open_brace");
             // Issue #1165
             LOG_FMT(LINDENT2, "%s(%d): orig line is %zu, brace level is %zu, for '%s', pc->GetLevel() is %zu, pc(-1)->GetLevel() is %zu\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetBraceLevel(), pc->Text(), pc->GetLevel(), frm.prev().GetOpenChunk()->GetLevel());
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetBraceLevel(), pc->GetLogText(), pc->GetLevel(), frm.prev().GetOpenChunk()->GetLevel());
             frm.top().SetBraceIndent(1 + (pc->GetBraceLevel() + 1) * indent_size);
             indent_column_set(frm.top().GetBraceIndent());
             frm.top().SetIndent(frm.prev().GetIndentTmp());
@@ -1819,14 +1838,14 @@ void indent_text()
          {
             log_rule_B("indent_paren_open_brace");
             LOG_FMT(LINDENT2, "%s(%d): orig line is %zu, brace level is %zu, for '%s', pc->GetLevel() is %zu, pc(-1)->GetLevel() is %zu\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetBraceLevel(), pc->Text(), pc->GetLevel(), frm.prev().GetOpenChunk()->GetLevel());
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetBraceLevel(), pc->GetLogText(), pc->GetLevel(), frm.prev().GetOpenChunk()->GetLevel());
             // FIXME: I don't know how much of this is necessary, but it seems to work
             frm.top().SetBraceIndent(1 + pc->GetBraceLevel() * indent_size);
             indent_column_set(frm.top().GetBraceIndent());
             frm.top().SetIndent(indent_column + indent_size);
             log_indent();
 
-            if (  (pc->GetParentType() == CT_OC_BLOCK_EXPR)
+            if (  (pc->GetParentType() == E_Token::CT_OC_BLOCK_EXPR)
                && pc->TestFlags(PCF_IN_OC_MSG))
             {
                frm.top().SetIndent(frm.prev().GetIndentTmp() + indent_size);
@@ -1843,7 +1862,7 @@ void indent_text()
          else if (  frm.GetParenCount() != 0
                  && !pc->TestFlags(PCF_IN_LAMBDA)) // Issue #3761
          {
-            if (frm.top().GetOpenChunk()->GetParentType() == CT_OC_BLOCK_EXPR)
+            if (frm.top().GetOpenChunk()->GetParentType() == E_Token::CT_OC_BLOCK_EXPR)
             {
                log_rule_B("indent_oc_block_msg");
 
@@ -1884,11 +1903,11 @@ void indent_text()
 
                   if (options::indent_oc_block_msg_xcode_style())
                   {
-                     Chunk *bbc           = pc->GetClosingParen(); // block brace close '}'
-                     Chunk *bbc_next_ncnl = bbc->GetNextNcNnl();
+                     Chunk const *bbc           = pc->GetClosingParen(); // block brace close '}'
+                     Chunk const *bbc_next_ncnl = bbc->GetNextNcNnl();
 
-                     if (  bbc_next_ncnl->GetType() == CT_OC_MSG_NAME
-                        || bbc_next_ncnl->GetType() == CT_OC_MSG_FUNC)
+                     if (  bbc_next_ncnl->GetType() == E_Token::CT_OC_MSG_NAME
+                        || bbc_next_ncnl->GetType() == E_Token::CT_OC_MSG_FUNC)
                      {
                         indent_from_brace   = false;
                         indent_from_colon   = false;
@@ -1903,10 +1922,10 @@ void indent_text()
                         indent_from_keyword = false;
                      }
                   }
-                  Chunk *ref = oc_msg_block_indent(pc, indent_from_brace,
-                                                   indent_from_caret,
-                                                   indent_from_colon,
-                                                   indent_from_keyword);
+                  Chunk const *ref = oc_msg_block_indent(pc, indent_from_brace,
+                                                         indent_from_caret,
+                                                         indent_from_colon,
+                                                         indent_from_keyword);
 
                   if (ref->IsNotNullChunk())
                   {
@@ -1925,8 +1944,8 @@ void indent_text()
                   log_indent();
                }
             }
-            else if (  frm.top().GetOpenChunk()->GetType() == CT_BRACE_OPEN
-                    && frm.top().GetOpenChunk()->GetParentType() == CT_OC_AT)
+            else if (  frm.top().GetOpenChunk()->GetType() == E_Token::CT_BRACE_OPEN
+                    && frm.top().GetOpenChunk()->GetParentType() == E_Token::CT_OC_AT)
             {
                // We are inside @{ ... } -- indent one tab from the paren
                if (frm.prev().GetIndentContinue())
@@ -1941,7 +1960,7 @@ void indent_text()
             }
             // Issue # 1620, UNI-24090.cs
             else if (  frm.prev().GetOpenChunk()->IsOnSameLine(frm.top().GetOpenChunk())
-                    && language_is_set(lang_flag_e::LANG_CS)             // Issue 4556
+                    && frm.prev().GetIndent() >= indent_size
                     && !options::indent_align_paren()
                     && frm.prev().GetOpenChunk()->IsParenOpen()
                     && !pc->TestFlags(PCF_ONE_LINER))
@@ -1969,8 +1988,8 @@ void indent_text()
                log_indent();
             }
             else if (  options::indent_oc_inside_msg_sel()
-                    && (  frm.prev().GetOpenToken() == CT_OC_MSG_FUNC
-                       || frm.prev().GetOpenToken() == CT_OC_MSG_NAME)) // Issue #2658
+                    && (  frm.prev().GetOpenToken() == E_Token::CT_OC_MSG_FUNC
+                       || frm.prev().GetOpenToken() == E_Token::CT_OC_MSG_NAME)) // Issue #2658
             {
                log_rule_B("indent_oc_inside_msg_sel");
                // [Class Message:{<here>
@@ -1979,7 +1998,7 @@ void indent_text()
                indent_column_set(frm.prev().GetOpenChunk()->GetColumn());
             }
             // Issue #3813
-            else if (pc->TestFlags(PCF_OC_IN_BLOCK) && pc->GetParentType() == CT_SWITCH)
+            else if (pc->TestFlags(PCF_OC_IN_BLOCK) && pc->GetParentType() == E_Token::CT_SWITCH)
             {
                frm.top().SetIndent(frm.prev().GetIndentTmp());
             }
@@ -1995,8 +2014,8 @@ void indent_text()
                log_indent();
             }
          }
-         else if (  frm.top().GetOpenChunk()->GetType() == CT_BRACE_OPEN
-                 && frm.top().GetOpenChunk()->GetParentType() == CT_OC_AT)
+         else if (  frm.top().GetOpenChunk()->GetType() == E_Token::CT_BRACE_OPEN
+                 && frm.top().GetOpenChunk()->GetParentType() == E_Token::CT_OC_AT)
          {
             // We are inside @{ ... } -- indent one tab from the paren
             if (frm.prev().GetIndentContinue())
@@ -2010,15 +2029,15 @@ void indent_text()
             }
             log_indent();
          }
-         else if (  (  pc->GetParentType() == CT_BRACED_INIT_LIST
+         else if (  (  pc->GetParentType() == E_Token::CT_BRACED_INIT_LIST
                     || (  !options::indent_compound_literal_return()
-                       && pc->GetParentType() == CT_C_CAST))
-                 && frm.prev().GetOpenToken() == CT_RETURN)
+                       && pc->GetParentType() == E_Token::CT_C_CAST))
+                 && frm.prev().GetOpenToken() == E_Token::CT_RETURN)
          {
             log_rule_B("indent_compound_literal_return");
 
-            // we're returning either a c compound literal (CT_C_CAST) or a
-            // C++11 initialization list (CT_BRACED_INIT_LIST), use indent from the return.
+            // we're returning either a c compound literal (E_Token::CT_C_CAST) or a
+            // C++11 initialization list (E_Token::CT_BRACED_INIT_LIST), use indent from the return.
             if (frm.prev().GetIndentContinue())
             {
                frm.top().SetIndent(frm.prev().GetIndentTmp());
@@ -2032,7 +2051,7 @@ void indent_text()
          else
          {
             // Use the prev indent level + indent_size.
-            if (pc->GetParentType() == CT_SWITCH)
+            if (pc->GetParentType() == E_Token::CT_SWITCH)
             {
                frm.top().SetIndent(frm.prev().GetIndent() + options::indent_switch_body());
             }
@@ -2042,22 +2061,22 @@ void indent_text()
             }
             LOG_FMT(LINDLINE, "%s(%d): frm.pse_tos is %zu, ... indent is %zu\n",
                     __func__, __LINE__, frm.size() - 1, frm.top().GetIndent());
-            LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, orig col is %zu, Text() is '%s', parent type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(),
+            LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, orig col is %zu, text is '%s', parent type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(),
                     get_token_name(pc->GetParentType()));
 
             // If this brace is part of a statement, bump it out by indent_brace
-            if (  pc->GetParentType() == CT_IF
-               || pc->GetParentType() == CT_ELSE
-               || pc->GetParentType() == CT_ELSEIF
-               || pc->GetParentType() == CT_TRY
-               || pc->GetParentType() == CT_CATCH
-               || pc->GetParentType() == CT_DO
-               || pc->GetParentType() == CT_WHILE
-               || pc->GetParentType() == CT_USING_STMT
-               || pc->GetParentType() == CT_SWITCH
-               || pc->GetParentType() == CT_SYNCHRONIZED
-               || pc->GetParentType() == CT_FOR)
+            if (  pc->GetParentType() == E_Token::CT_IF
+               || pc->GetParentType() == E_Token::CT_ELSE
+               || pc->GetParentType() == E_Token::CT_ELSEIF
+               || pc->GetParentType() == E_Token::CT_TRY
+               || pc->GetParentType() == E_Token::CT_CATCH
+               || pc->GetParentType() == E_Token::CT_DO
+               || pc->GetParentType() == E_Token::CT_WHILE
+               || pc->GetParentType() == E_Token::CT_USING_STMT
+               || pc->GetParentType() == E_Token::CT_SWITCH
+               || pc->GetParentType() == E_Token::CT_SYNCHRONIZED
+               || pc->GetParentType() == E_Token::CT_FOR)
             {
                if (parent_token_indent != 0)
                {
@@ -2072,7 +2091,7 @@ void indent_text()
                   indent_column_set(indent_column + options::indent_brace());
                }
             }
-            else if (pc->GetParentType() == CT_CASE)
+            else if (pc->GetParentType() == E_Token::CT_CASE)
             {
                if (options::indent_ignore_case_brace())
                {
@@ -2101,16 +2120,16 @@ void indent_text()
                frm.top().SetIndentTmp(frm.top().GetIndent());
                log_indent_tmp();
             }
-            else if (  pc->GetParentType() == CT_CLASS
+            else if (  pc->GetParentType() == E_Token::CT_CLASS
                     && !options::indent_class())
             {
                log_rule_B("indent_class");
                LOG_FMT(LINDENT, "%s(%d): orig line is %zu, orig col is %zu, text is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
                frm.top().SetIndent(frm.top().GetIndent() - indent_size);
                log_indent();
             }
-            else if (pc->GetParentType() == CT_NAMESPACE)
+            else if (pc->GetParentType() == E_Token::CT_NAMESPACE)
             {
                frm.top().SetNsCount(frm.prev().GetNsCount() + 1);
 
@@ -2159,7 +2178,7 @@ void indent_text()
                   }
                }
             }
-            else if (  pc->GetParentType() == CT_EXTERN
+            else if (  pc->GetParentType() == E_Token::CT_EXTERN
                     && !options::indent_extern())
             {
                log_rule_B("indent_extern");
@@ -2185,24 +2204,24 @@ void indent_text()
              * { a++;
              *   b--; };
              */
-            Chunk *next = pc->GetNextNcNnl();
+            Chunk const *next = pc->GetNextNcNnl();
 
             if (next->IsNullChunk())
             {
                break;
             }
-            Chunk *prev = pc->GetPrev();
+            Chunk const *prev = pc->GetPrev();
 
-            if (  pc->GetParentType() == CT_BRACED_INIT_LIST
-               && prev->Is(CT_BRACE_OPEN)
-               && prev->GetParentType() == CT_BRACED_INIT_LIST)
+            if (  pc->GetParentType() == E_Token::CT_BRACED_INIT_LIST
+               && prev->Is(E_Token::CT_BRACE_OPEN)
+               && prev->GetParentType() == E_Token::CT_BRACED_INIT_LIST)
             {
                indent_column = frm.prev().GetBraceIndent();
                frm.top().SetIndent(frm.prev().GetIndent());
                log_indent();
             }
             else if (  !pc->IsNewlineBetween(next)
-                    && next->GetParentType() != CT_BRACED_INIT_LIST
+                    && next->GetParentType() != E_Token::CT_BRACED_INIT_LIST
                     && options::indent_token_after_brace()
                     && !pc->TestFlags(PCF_ONE_LINER)) // Issue #1108
             {
@@ -2227,20 +2246,20 @@ void indent_text()
          // Save the brace indent
          frm.top().SetBraceIndent(indent_column);
       }
-      else if (pc->Is(CT_SQL_END))
+      else if (pc->Is(E_Token::CT_SQL_END))
       {
-         if (frm.top().GetOpenToken() == CT_SQL_BEGIN)
+         if (frm.top().GetOpenToken() == E_Token::CT_SQL_BEGIN)
          {
-            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
             frm.pop(__func__, __LINE__, pc);
             indent_column_set(frm.top().GetIndentTmp());
             log_indent_tmp();
          }
       }
-      else if (  pc->Is(CT_SQL_BEGIN)
-              || pc->Is(CT_MACRO_OPEN)
-              || (  pc->Is(CT_CLASS)
+      else if (  pc->Is(E_Token::CT_SQL_BEGIN)
+              || pc->Is(E_Token::CT_MACRO_OPEN)
+              || (  pc->Is(E_Token::CT_CLASS)
                  && language_is_set(lang_flag_e::LANG_CS))) // Issue #3536
       {
          frm.push(pc, __func__, __LINE__);
@@ -2252,7 +2271,7 @@ void indent_text()
          frm.top().SetIndentTab(frm.top().GetIndent());
          log_indent_tmp();
       }
-      else if (pc->Is(CT_SQL_EXEC))
+      else if (pc->Is(E_Token::CT_SQL_EXEC))
       {
          frm.push(pc, __func__, __LINE__);
 
@@ -2262,14 +2281,14 @@ void indent_text()
          frm.top().SetIndentTmp(frm.top().GetIndent());
          log_indent_tmp();
       }
-      else if (pc->Is(CT_MACRO_ELSE))
+      else if (pc->Is(E_Token::CT_MACRO_ELSE))
       {
-         if (frm.top().GetOpenToken() == CT_MACRO_OPEN)
+         if (frm.top().GetOpenToken() == E_Token::CT_MACRO_OPEN)
          {
             indent_column_set(frm.prev().GetIndent());
          }
       }
-      else if (pc->Is(CT_CASE))
+      else if (pc->Is(E_Token::CT_CASE))
       {
          // Start a case - indent options::indent_switch_case() from the switch level
          log_rule_B("indent_switch_case");
@@ -2297,7 +2316,7 @@ void indent_text()
             while (  ((pct = pct->GetPrevNnl())->IsNotNullChunk())
                   && pct->IsComment())
             {
-               Chunk *t2 = pct->GetPrev();
+               Chunk const *t2 = pct->GetPrev();
 
                if (t2->IsNewline())
                {
@@ -2307,15 +2326,15 @@ void indent_text()
             }
          }
       }
-      else if (pc->Is(CT_BREAK))
+      else if (pc->Is(E_Token::CT_BREAK))
       {
-         Chunk *prev = pc->GetPrevNcNnl();
+         Chunk const *prev = pc->GetPrevNcNnl();
 
-         if (  prev->Is(CT_BRACE_CLOSE)
-            && prev->GetParentType() == CT_CASE)
+         if (  prev->Is(E_Token::CT_BRACE_CLOSE)
+            && prev->GetParentType() == E_Token::CT_CASE)
          {
             // issue #663 + issue #1366
-            Chunk *prev_prev_newline = pc->GetPrevNl()->GetPrevNl();
+            Chunk const *prev_prev_newline = pc->GetPrevNl()->GetPrevNl();
 
             if (prev_prev_newline->IsNotNullChunk())
             {
@@ -2324,7 +2343,7 @@ void indent_text()
             }
          }
       }
-      else if (pc->Is(CT_LABEL))
+      else if (pc->Is(E_Token::CT_LABEL))
       {
          if (options::indent_ignore_label())
          {
@@ -2359,7 +2378,7 @@ void indent_text()
             }
          }
       }
-      else if (pc->Is(CT_ACCESS))
+      else if (pc->Is(E_Token::CT_ACCESS))
       {
          log_rule_B("indent_access_spec_body");
 
@@ -2389,7 +2408,7 @@ void indent_text()
                   && pct->IsComment()
                   && !pct->IsDoxygenComment())
             {
-               Chunk *t2 = pct->GetPrev();
+               Chunk const *t2 = pct->GetPrev();
 
                if (t2->IsNewline())
                {
@@ -2417,8 +2436,8 @@ void indent_text()
             }
          }
       }
-      else if (  pc->Is(CT_CLASS_COLON)
-              || pc->Is(CT_CONSTR_COLON))
+      else if (  pc->Is(E_Token::CT_CLASS_COLON)
+              || pc->Is(E_Token::CT_CONSTR_COLON))
       {
          // just indent one level
          frm.push(pc, __func__, __LINE__);
@@ -2430,7 +2449,7 @@ void indent_text()
          frm.top().SetIndentTab(frm.top().GetIndent());
          log_indent_tmp();
 
-         if (pc->Is(CT_CLASS_COLON))
+         if (pc->Is(E_Token::CT_CLASS_COLON))
          {
             if (options::indent_ignore_before_class_colon())
             {
@@ -2450,7 +2469,7 @@ void indent_text()
          log_rule_B("indent_class_colon");
 
          if (  options::indent_class_colon()
-            && pc->Is(CT_CLASS_COLON))
+            && pc->Is(E_Token::CT_CLASS_COLON))
          {
             log_rule_B("indent_class_on_colon");
 
@@ -2461,7 +2480,7 @@ void indent_text()
             }
             else
             {
-               Chunk *next = pc->GetNext();
+               Chunk const *next = pc->GetNext();
 
                if (  next->IsNotNullChunk()
                   && !next->IsNewline())
@@ -2471,7 +2490,7 @@ void indent_text()
                }
             }
          }
-         else if (pc->Is(CT_CONSTR_COLON))
+         else if (pc->Is(E_Token::CT_CONSTR_COLON))
          {
             if (options::indent_ignore_before_constr_colon())
             {
@@ -2483,7 +2502,7 @@ void indent_text()
             if (options::indent_constr_colon())
             {
                log_rule_B("indent_constr_colon");
-               Chunk *prev = pc->GetPrev();
+               Chunk const *prev = pc->GetPrev();
 
                if (prev->IsNewline())
                {
@@ -2517,7 +2536,7 @@ void indent_text()
                }
                else
                {
-                  Chunk *next = pc->GetNext();
+                  Chunk const *next = pc->GetNext();
 
                   if (  next->IsNotNullChunk()
                      && !next->IsNewline())
@@ -2529,16 +2548,15 @@ void indent_text()
             }
          }
       }
-      else if (  pc->Is(CT_PAREN_OPEN)
-              && (  pc->GetParentType() == CT_ASM
+      else if (  pc->Is(E_Token::CT_PAREN_OPEN)
+              && (  pc->GetParentType() == E_Token::CT_ASM
                  || (  pc->GetPrevNcNnl()->IsNotNullChunk()
-                    && pc->GetPrevNcNnl()->GetType() == CT_ASM))
+                    && pc->GetPrevNcNnl()->GetType() == E_Token::CT_ASM))
               && options::indent_ignore_asm_block())
       {
          log_rule_B("indent_ignore_asm_block");
-         Chunk *tmp = pc->GetClosingParen();
-
-         int   move = 0;
+         Chunk const *tmp = pc->GetClosingParen();
+         int         move = 0;
 
          if (  pc->GetPrev()->IsNewline()
             && pc->GetColumn() != indent_column)
@@ -2561,13 +2579,13 @@ void indent_text()
 
          reindent_line(pc, indent_column);
       }
-      else if (  (  pc->Is(CT_PAREN_OPEN)
-                 || pc->Is(CT_LPAREN_OPEN)                     // Issue #3054
-                 || pc->Is(CT_SPAREN_OPEN)
-                 || pc->Is(CT_FPAREN_OPEN)
-                 || pc->Is(CT_RPAREN_OPEN)                     // Issue #3914
-                 || pc->Is(CT_SQUARE_OPEN)
-                 || pc->Is(CT_ANGLE_OPEN))
+      else if (  (  pc->Is(E_Token::CT_PAREN_OPEN)
+                 || pc->Is(E_Token::CT_LPAREN_OPEN)                     // Issue #3054
+                 || pc->Is(E_Token::CT_SPAREN_OPEN)
+                 || pc->Is(E_Token::CT_FPAREN_OPEN)
+                 || pc->Is(E_Token::CT_RPAREN_OPEN)                     // Issue #3914
+                 || pc->Is(E_Token::CT_SQUARE_OPEN)
+                 || pc->Is(E_Token::CT_ANGLE_OPEN))
               && (  !pc->TestFlags(PCF_CONT_LINE)
                  || options::indent_continue() >= 0))
       {
@@ -2576,12 +2594,12 @@ void indent_text()
           * unless right after a newline.
           */
 
-         Chunk *prev_ncnl = pc->GetPrevNcNnl();
+         Chunk const *prev_ncnl = pc->GetPrevNcNnl();
 
          // Check if this paren belongs to a macro-no-indent or macro-no-format-args - if so, skip indent changes
          if (  prev_ncnl->IsNotNullChunk()
-            && (  prev_ncnl->Is(CT_MACRO_NO_INDENT)
-               || prev_ncnl->Is(CT_MACRO_NO_FMT_ARGS)))
+            && (  prev_ncnl->Is(E_Token::CT_MACRO_NO_INDENT)
+               || prev_ncnl->Is(E_Token::CT_MACRO_NO_FMT_ARGS)))
          {
             // For macro-no-indent and macro-no-format-args, we still push the frame to track matching parens,
             // but we don't change the indentation
@@ -2602,27 +2620,26 @@ void indent_text()
                && !pc->TestFlags(PCF_DONT_INDENT))
             {
                LOG_FMT(LINDENT, "%s(%d): orig line is %zu, indent => %zu, text is '%s'\n",
-                       __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                       __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
                reindent_line(pc, indent_column);
             }
-            Chunk *open_paren  = pc;
-            Chunk *close_paren = pc->GetClosingParen();
-
-            bool  indent_bool_more = false;
+            Chunk const *open_paren      = pc;
+            Chunk const *close_paren     = pc->GetClosingParen();
+            bool        indent_bool_more = false;
 
             if (options::indent_bool_nested_all())
             {
-               Chunk *prev = open_paren->GetPrevNcNnl();
+               Chunk const *prev = open_paren->GetPrevNcNnl();
 
                // open paren is preceded by a bool and that is preceded or followed by a new line
-               if (prev->Is(CT_BOOL) && (prev->GetPrevNc()->IsNewline() || prev->GetNextNc()->IsNewline()))
+               if (prev->Is(E_Token::CT_BOOL) && (prev->GetPrevNc()->IsNewline() || prev->GetNextNc()->IsNewline()))
                {
                   indent_bool_more = true;
                }
-               Chunk *next = close_paren->GetNextNcNnl();
+               Chunk const *next = close_paren->GetNextNcNnl();
 
                // close paren is followed by a bool and that is preceded or followed by a new line
-               if (next->Is(CT_BOOL) && (next->GetNextNc()->IsNewline() || next->GetPrevNc()->IsNewline()))
+               if (next->Is(E_Token::CT_BOOL) && (next->GetNextNc()->IsNewline() || next->GetPrevNc()->IsNewline()))
                {
                   indent_bool_more = true;
                }
@@ -2635,11 +2652,11 @@ void indent_text()
             }
             else
             {
-               frm.top().SetIndent(pc->GetColumn() + pc->Len());
+               frm.top().SetIndent(pc->GetColumnEnd());
             }
             log_indent();
 
-            if (  pc->Is(CT_SQUARE_OPEN)
+            if (  pc->Is(E_Token::CT_SQUARE_OPEN)
                && language_is_set(lang_flag_e::LANG_D))
             {
                frm.top().SetIndentTab(frm.top().GetIndent());
@@ -2649,11 +2666,11 @@ void indent_text()
             log_rule_B("indent_align_paren");
 
             if (  options::indent_inside_ternary_operator()
-               && (  pc->Is(CT_FPAREN_OPEN)
-                  || pc->Is(CT_PAREN_OPEN))
+               && (  pc->Is(E_Token::CT_FPAREN_OPEN)
+                  || pc->Is(E_Token::CT_PAREN_OPEN))
                && frm.size() > 2
-               && (  frm.prev().GetOpenToken() == CT_QUESTION
-                  || frm.prev().GetOpenToken() == CT_COND_COLON)
+               && (  frm.prev().GetOpenToken() == E_Token::CT_QUESTION
+                  || frm.prev().GetOpenToken() == E_Token::CT_COND_COLON)
                && !options::indent_align_paren())
             {
                frm.top().SetIndent(frm.prev().GetIndentTmp() + indent_size);
@@ -2662,24 +2679,24 @@ void indent_text()
                frm.top().SetIndentTmp(frm.top().GetIndent());
                log_indent_tmp();
             }
-            else if (  (  pc->Is(CT_FPAREN_OPEN)
-                       || pc->Is(CT_ANGLE_OPEN))
+            else if (  (  pc->Is(E_Token::CT_FPAREN_OPEN)
+                       || pc->Is(E_Token::CT_ANGLE_OPEN))
                     && (  (  options::indent_func_call_param()
-                          && (  pc->GetParentType() == CT_FUNC_CALL
-                             || pc->GetParentType() == CT_FUNC_CALL_USER))
+                          && (  pc->GetParentType() == E_Token::CT_FUNC_CALL
+                             || pc->GetParentType() == E_Token::CT_FUNC_CALL_USER))
                        || (  options::indent_func_proto_param()
-                          && pc->GetParentType() == CT_FUNC_PROTO)
+                          && pc->GetParentType() == E_Token::CT_FUNC_PROTO)
                        || (  options::indent_func_class_param()
-                          && (  pc->GetParentType() == CT_FUNC_CLASS_DEF
-                             || pc->GetParentType() == CT_FUNC_CLASS_PROTO))
+                          && (  pc->GetParentType() == E_Token::CT_FUNC_CLASS_DEF
+                             || pc->GetParentType() == E_Token::CT_FUNC_CLASS_PROTO))
                        || (  options::indent_template_param()
-                          && pc->GetParentType() == CT_TEMPLATE)
+                          && pc->GetParentType() == E_Token::CT_TEMPLATE)
                        || (  options::indent_func_ctor_var_param()
-                          && pc->GetParentType() == CT_FUNC_CTOR_VAR)
+                          && pc->GetParentType() == E_Token::CT_FUNC_CTOR_VAR)
                        || (  options::indent_func_def_param()
-                          && pc->GetParentType() == CT_FUNC_DEF)
+                          && pc->GetParentType() == E_Token::CT_FUNC_DEF)
                        || (  !options::indent_func_def_param()        // Issue #931
-                          && pc->GetParentType() == CT_FUNC_DEF
+                          && pc->GetParentType() == E_Token::CT_FUNC_DEF
                           && options::indent_func_def_param_paren_pos_threshold() > 0
                           && pc->GetOrigCol() > options::indent_func_def_param_paren_pos_threshold())))
             {
@@ -2694,25 +2711,25 @@ void indent_text()
                size_t idx = (!frm.empty()) ? frm.size() - 2 : 0;
 
                while (  (  (  idx > 0
-                           && frm.at(idx).GetOpenToken() != CT_BRACE_OPEN
-                           && frm.at(idx).GetOpenToken() != CT_VBRACE_OPEN
-                           && frm.at(idx).GetOpenToken() != CT_PAREN_OPEN
-                           && frm.at(idx).GetOpenToken() != CT_FPAREN_OPEN
-                           && frm.at(idx).GetOpenToken() != CT_RPAREN_OPEN                     // Issue #3914
-                           && frm.at(idx).GetOpenToken() != CT_SPAREN_OPEN
-                           && frm.at(idx).GetOpenToken() != CT_SQUARE_OPEN
-                           && frm.at(idx).GetOpenToken() != CT_ANGLE_OPEN
-                           && frm.at(idx).GetOpenToken() != CT_CASE
-                           && frm.at(idx).GetOpenToken() != CT_MEMBER
-                           && frm.at(idx).GetOpenToken() != CT_QUESTION
-                           && frm.at(idx).GetOpenToken() != CT_COND_COLON
-                           && frm.at(idx).GetOpenToken() != CT_LAMBDA
-                           && frm.at(idx).GetOpenToken() != CT_ASSIGN_NL)
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_BRACE_OPEN
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_VBRACE_OPEN
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_PAREN_OPEN
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_FPAREN_OPEN
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_RPAREN_OPEN                     // Issue #3914
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_SPAREN_OPEN
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_SQUARE_OPEN
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_ANGLE_OPEN
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_CASE
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_MEMBER
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_QUESTION
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_COND_COLON
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_LAMBDA
+                           && frm.at(idx).GetOpenToken() != E_Token::CT_ASSIGN_NL)
                         || frm.at(idx).GetOpenChunk()->IsOnSameLine(frm.top().GetOpenChunk()))
-                     && (  frm.at(idx).GetOpenToken() != CT_CLASS_COLON
-                        && frm.at(idx).GetOpenToken() != CT_CONSTR_COLON
-                        && !(  frm.at(idx).GetOpenToken() == CT_LAMBDA
-                            && frm.at(idx).GetOpenChunk()->GetPrevNc()->GetType() == CT_NEWLINE)))
+                     && (  frm.at(idx).GetOpenToken() != E_Token::CT_CLASS_COLON
+                        && frm.at(idx).GetOpenToken() != E_Token::CT_CONSTR_COLON
+                        && !(  frm.at(idx).GetOpenToken() == E_Token::CT_LAMBDA
+                            && frm.at(idx).GetOpenChunk()->GetPrevNc()->GetType() == E_Token::CT_NEWLINE)))
                {
                   if (idx == 0)
                   {
@@ -2748,10 +2765,10 @@ void indent_text()
                frm.top().SetIndentTab(frm.top().GetIndent());
             }
             else if (  options::indent_oc_inside_msg_sel()
-                    && pc->Is(CT_PAREN_OPEN)
+                    && pc->Is(E_Token::CT_PAREN_OPEN)
                     && frm.size() > 2
-                    && (  frm.prev().GetOpenToken() == CT_OC_MSG_FUNC
-                       || frm.prev().GetOpenToken() == CT_OC_MSG_NAME)
+                    && (  frm.prev().GetOpenToken() == E_Token::CT_OC_MSG_FUNC
+                       || frm.prev().GetOpenToken() == E_Token::CT_OC_MSG_NAME)
                     && !options::indent_align_paren()) // Issue #2658
             {
                log_rule_B("indent_oc_inside_msg_sel");
@@ -2764,7 +2781,7 @@ void indent_text()
                frm.top().SetIndentTmp(frm.top().GetIndent());
                log_indent_tmp();
             }
-            else if (  pc->Is(CT_PAREN_OPEN)
+            else if (  pc->Is(E_Token::CT_PAREN_OPEN)
                     && !pc->GetNext()->IsNewline()
                     && !options::indent_align_paren()
                     && !pc->TestFlags(PCF_IN_SPAREN))
@@ -2793,7 +2810,7 @@ void indent_text()
             {
                log_rule_B("indent_paren_nl");
                log_rule_B("indent_square_nl");
-               Chunk *next = pc->GetNextNc();
+               Chunk const *next = pc->GetNextNc();
 
                if (next->IsNullChunk())
                {
@@ -2812,8 +2829,8 @@ void indent_text()
                {
                   size_t sub = 2;
 
-                  if (  (frm.prev().GetOpenToken() == CT_ASSIGN)
-                     || (frm.prev().GetOpenToken() == CT_RETURN))
+                  if (  (frm.prev().GetOpenToken() == E_Token::CT_ASSIGN)
+                     || (frm.prev().GetOpenToken() == E_Token::CT_RETURN))
                   {
                      sub = 3;
                   }
@@ -2832,9 +2849,9 @@ void indent_text()
                         // skipped = true;  // Set to true at the end of the code block
                      }
 
-                     if (  (  frm.at(sub + 1).GetOpenToken() == CT_CLASS_COLON
-                           || frm.at(sub + 1).GetOpenToken() == CT_CONSTR_COLON)
-                        && (frm.at(sub + 1).GetOpenChunk()->GetPrev()->Is(CT_NEWLINE)))
+                     if (  (  frm.at(sub + 1).GetOpenToken() == E_Token::CT_CLASS_COLON
+                           || frm.at(sub + 1).GetOpenToken() == E_Token::CT_CONSTR_COLON)
+                        && (frm.at(sub + 1).GetOpenChunk()->GetPrev()->Is(E_Token::CT_NEWLINE)))
                      {
                         sub = sub + 1;
                      }
@@ -2850,7 +2867,7 @@ void indent_text()
                   if (  next->IsNotNullChunk()
                      && !next->IsComment())
                   {
-                     if (next->Is(CT_SPACE))
+                     if (next->Is(E_Token::CT_SPACE))
                      {
                         next = next->GetNextNc();
 
@@ -2889,16 +2906,17 @@ void indent_text()
                      && vardefcol == 0)
                   || (  !options::use_indent_continue_only_once()  // Issue #1160
                      && !options::indent_ignore_first_continue())) // Issue #3561
-               && (  pc->Is(CT_FPAREN_OPEN)
+               && (  pc->Is(E_Token::CT_FPAREN_OPEN)
                   && pc->GetPrev()->IsNewline())
-               && (  (  (  pc->GetParentType() == CT_FUNC_PROTO
-                        || pc->GetParentType() == CT_FUNC_CLASS_PROTO)
-                     && options::indent_paren_after_func_decl())
-                  || (  (  pc->GetParentType() == CT_FUNC_DEF
-                        || pc->GetParentType() == CT_FUNC_CLASS_DEF)
+               && (  (  (  pc->GetParentType() == E_Token::CT_FUNC_PROTO
+                        || pc->GetParentType() == E_Token::CT_FUNC_CLASS_PROTO)
+                     && options::indent_paren_after_func_decl()
+                     && frm.prev().GetOpenToken() != E_Token::CT_ANGLE_OPEN)
+                  || (  (  pc->GetParentType() == E_Token::CT_FUNC_DEF
+                        || pc->GetParentType() == E_Token::CT_FUNC_CLASS_DEF)
                      && options::indent_paren_after_func_def())
-                  || (  (  pc->GetParentType() == CT_FUNC_CALL
-                        || pc->GetParentType() == CT_FUNC_CALL_USER)
+                  || (  (  pc->GetParentType() == E_Token::CT_FUNC_CALL
+                        || pc->GetParentType() == E_Token::CT_FUNC_CALL_USER)
                      && options::indent_paren_after_func_call())
                   || !pc->GetNext()->IsNewline()))
             {
@@ -2909,7 +2927,7 @@ void indent_text()
             }
             log_rule_B("indent_continue");
 
-            if (  pc->GetParentType() != CT_OC_AT
+            if (  pc->GetParentType() != E_Token::CT_OC_AT
                && (  options::indent_ignore_first_continue()
                   || options::indent_continue() != 0)
                && !skipped)
@@ -2917,6 +2935,21 @@ void indent_text()
                if (options::indent_ignore_first_continue())
                {
                   frm.top().SetIndent(get_indent_first_continue(pc->GetNext()));
+               }
+               else if (  !indent_bool_more
+                       && pc->Is(E_Token::CT_ANGLE_OPEN)
+                       && pc->GetLevel() == pc->GetBraceLevel()
+                       && language_is_set(lang_flag_e::LANG_CPP)
+                       && frm.prev().GetOpenToken() == E_Token::CT_CLASS_COLON
+                       && !options::indent_class_colon()
+                       && frm.prev().GetOpenChunk()->IsOnSameLine(pc)
+                       && !frm.prev().GetOpenChunk()->GetPrevNc()->IsNewline())
+               {
+                  // An inline base-specifier colon should not add a second
+                  // indentation level before the template continuation.
+                  const auto &base = frm.at(frm.size() - 3);
+                  frm.top().SetIndent(base.GetIndentTmp());
+                  frm.top().SetIndentTab(base.GetIndentTab());
                }
                else if (!indent_bool_more)
                {
@@ -2926,12 +2959,12 @@ void indent_text()
 
                if (  pc->GetLevel() == pc->GetBraceLevel()
                   && !options::indent_ignore_first_continue()
-                  && (  pc->Is(CT_FPAREN_OPEN)
-                     || pc->Is(CT_RPAREN_OPEN)                   // Issue #1170
-                     || pc->Is(CT_SPAREN_OPEN)
-                     || (  pc->Is(CT_SQUARE_OPEN)
-                        && pc->GetParentType() != CT_OC_MSG)
-                     || pc->Is(CT_ANGLE_OPEN)))                  // Issue #1170
+                  && (  pc->Is(E_Token::CT_FPAREN_OPEN)
+                     || pc->Is(E_Token::CT_RPAREN_OPEN)                   // Issue #1170
+                     || pc->Is(E_Token::CT_SPAREN_OPEN)
+                     || (  pc->Is(E_Token::CT_SQUARE_OPEN)
+                        && pc->GetParentType() != E_Token::CT_OC_MSG)
+                     || pc->Is(E_Token::CT_ANGLE_OPEN)))                  // Issue #1170
                {
                   log_rule_B("use_indent_continue_only_once");
 
@@ -2966,7 +2999,7 @@ void indent_text()
 
                      log_rule_B("indent_sparen_extra");
 
-                     if (  pc->Is(CT_SPAREN_OPEN)
+                     if (  pc->Is(E_Token::CT_SPAREN_OPEN)
                         && options::indent_sparen_extra() != 0)
                      {
                         frm.top().SetIndent(frm.top().GetIndent() + options::indent_sparen_extra());
@@ -2982,17 +3015,17 @@ void indent_text()
          }  // end else (not macro-no-indent)
       }
       else if (  options::indent_member_single()
-              && pc->Is(CT_MEMBER)
-              && (strcmp(pc->Text(), ".") == 0)
+              && pc->Is(E_Token::CT_MEMBER)
+              && (strcmp(pc->GetLogText(), ".") == 0)
               && (  language_is_set(lang_flag_e::LANG_CS)
                  || language_is_set(lang_flag_e::LANG_CPP)))
       {
          log_rule_B("indent_member_single");
 
-         if (frm.top().GetOpenToken() != CT_MEMBER)
+         if (frm.top().GetOpenToken() != E_Token::CT_MEMBER)
          {
             frm.push(pc, __func__, __LINE__);
-            Chunk *tmp = frm.top().GetOpenChunk()->GetPrevNcNnlNpp();
+            Chunk const *tmp = frm.top().GetOpenChunk()->GetPrevNcNnlNpp();
 
             if (frm.prev().GetOpenChunk()->IsOnSameLine(tmp))
             {
@@ -3009,7 +3042,7 @@ void indent_text()
 
          if (pc->GetPrev()->IsNewline())
          {
-            if (  pc->Is(CT_MEMBER)                           // Issue #2890
+            if (  pc->Is(E_Token::CT_MEMBER)                           // Issue #2890
                && language_is_set(lang_flag_e::LANG_CPP))
             {
                // will be done at another place
@@ -3022,32 +3055,32 @@ void indent_text()
                did_newline = false;
             }
          }
-         //check for the series of CT_member chunks else pop it.
+         //check for the series of E_Token::CT_member chunks else pop it.
          Chunk *tmp = pc->GetNextNcNnlNpp();
 
          if (tmp->IsNotNullChunk())
          {
-            if (tmp->Is(CT_FUNC_CALL))
+            if (tmp->Is(E_Token::CT_FUNC_CALL))
             {
-               tmp = tmp->GetNextType(CT_FPAREN_CLOSE, tmp->GetLevel());
+               tmp = tmp->GetNextType(E_Token::CT_FPAREN_CLOSE, tmp->GetLevel());
                tmp = tmp->GetNextNcNnlNpp();
             }
-            else if (  tmp->Is(CT_WORD)
-                    || tmp->Is(CT_TYPE))
+            else if (  tmp->Is(E_Token::CT_WORD)
+                    || tmp->Is(E_Token::CT_TYPE))
             {
                tmp = tmp->GetNextNcNnlNpp();
             }
          }
 
          if (  tmp->IsNotNullChunk()
-            && (  (strcmp(tmp->Text(), ".") != 0)
-               || tmp->IsNot(CT_MEMBER)))
+            && (  (strcmp(tmp->GetLogText(), ".") != 0)
+               || tmp->IsNot(E_Token::CT_MEMBER)))
          {
             if (tmp->IsParenClose())
             {
                tmp = tmp->GetPrevNcNnlNpp();
             }
-            Chunk *local_prev = tmp->GetPrev();             // Issue #3294
+            Chunk const *local_prev = tmp->GetPrev();             // Issue #3294
 
             if (local_prev->IsComment())
             {
@@ -3066,9 +3099,9 @@ void indent_text()
             }
          }
       }
-      else if (  pc->Is(CT_ASSIGN)
-              || pc->Is(CT_IMPORT)
-              || (  pc->Is(CT_USING)
+      else if (  pc->Is(E_Token::CT_ASSIGN)
+              || pc->Is(E_Token::CT_IMPORT)
+              || (  pc->Is(E_Token::CT_USING)
                  && language_is_set(lang_flag_e::LANG_CS)))
       {
          /*
@@ -3076,10 +3109,10 @@ void indent_text()
           * just indent one level,
           * otherwise align on the '='.
           */
-         if (  pc->Is(CT_ASSIGN)
+         if (  pc->Is(E_Token::CT_ASSIGN)
             && pc->GetPrev()->IsNewline())
          {
-            if (frm.top().GetOpenToken() == CT_ASSIGN_NL)
+            if (frm.top().GetOpenToken() == E_Token::CT_ASSIGN_NL)
             {
                frm.top().SetIndentTmp(frm.top().GetIndent());
             }
@@ -3091,10 +3124,10 @@ void indent_text()
 
             indent_column_set(frm.top().GetIndentTmp());
             LOG_FMT(LINDENT, "%s(%d): %zu] assign => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, frm.top().GetIndentTmp());
          }
-         Chunk *next = pc->GetNext();
+         Chunk const *next = pc->GetNext();
 
          if (next->IsNotNullChunk())
          {
@@ -3104,19 +3137,19 @@ void indent_text()
              * assignments should be same and one more than this line's indent.
              * so popping the previous assign and pushing the new one
              */
-            if (  frm.top().GetOpenToken() == CT_ASSIGN
-               && pc->Is(CT_ASSIGN))
+            if (  frm.top().GetOpenToken() == E_Token::CT_ASSIGN
+               && pc->Is(E_Token::CT_ASSIGN))
             {
-               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                frm.pop(__func__, __LINE__, pc);
             }
             frm.push(pc, __func__, __LINE__);
 
-            if (  pc->Is(CT_ASSIGN)
+            if (  pc->Is(E_Token::CT_ASSIGN)
                && pc->GetPrev()->IsNewline())
             {
-               frm.top().SetOpenToken(CT_ASSIGN_NL);
+               frm.top().SetOpenToken(E_Token::CT_ASSIGN_NL);
             }
             log_rule_B("indent_continue");
 
@@ -3132,9 +3165,9 @@ void indent_text()
                log_indent();
 
                if (  pc->GetLevel() == pc->GetBraceLevel()
-                  && (  pc->IsNot(CT_ASSIGN)
-                     || (  pc->GetParentType() != CT_FUNC_PROTO
-                        && pc->GetParentType() != CT_FUNC_DEF)))
+                  && (  pc->IsNot(E_Token::CT_ASSIGN)
+                     || (  pc->GetParentType() != E_Token::CT_FUNC_PROTO
+                        && pc->GetParentType() != E_Token::CT_FUNC_DEF)))
                {
                   log_rule_B("use_indent_continue_only_once");
 
@@ -3172,31 +3205,34 @@ void indent_text()
                }
                log_indent();
 
-               if (  pc->Is(CT_ASSIGN)
+               if (  pc->Is(E_Token::CT_ASSIGN)
                   && next->IsNewline())
                {
-                  frm.top().SetOpenToken(CT_ASSIGN_NL);
+                  frm.top().SetOpenToken(E_Token::CT_ASSIGN_NL);
                   frm.top().SetIndentTab(frm.top().GetIndent());
                }
             }
             else
             {
-               frm.top().SetIndent(pc->GetColumn() + pc->Len() + 1);
+               frm.top().SetIndent(pc->GetColumnEnd() + 1);
                log_indent();
             }
             frm.top().SetIndentTmp(frm.top().GetIndent());
             log_indent_tmp();
          }
       }
-      else if (  pc->Is(CT_RETURN)
-              || (  pc->Is(CT_THROW)
-                 && pc->GetParentType() == CT_NONE))
+      else if (  pc->Is(E_Token::CT_RETURN)
+              || pc->Is(E_Token::CT_CO_RETURN)
+              || pc->Is(E_Token::CT_CO_AWAIT)
+              || pc->Is(E_Token::CT_CO_YIELD)
+              || (  pc->Is(E_Token::CT_THROW)
+                 && pc->GetParentType() == E_Token::CT_NONE))
       {
          // don't count returns inside a () or []
          if (  pc->GetLevel() == pc->GetBraceLevel()
             || pc->TestFlags(PCF_IN_LAMBDA))
          {
-            Chunk *next = pc->GetNext();
+            Chunk const *next = pc->GetNext();
 
             // Avoid indentation on return token set by the option.
             log_rule_B("indent_off_after_return");
@@ -3205,7 +3241,7 @@ void indent_text()
             // to properly indent object initializers returned by functions.
             log_rule_B("indent_off_after_return_new");
             bool indent_after_return = (  next->IsNotNullChunk()
-                                       && next->GetType() == CT_NEW)
+                                       && next->GetType() == E_Token::CT_NEW)
                                        ? !options::indent_off_after_return_new()
                                        : !options::indent_off_after_return();
 
@@ -3217,7 +3253,10 @@ void indent_text()
                log_rule_B("indent_single_after_return");
 
                if (  next->IsNewline()
-                  || (  pc->Is(CT_RETURN)
+                  || (  (  pc->Is(E_Token::CT_RETURN)
+                        || pc->Is(E_Token::CT_CO_RETURN)
+                        || pc->Is(E_Token::CT_CO_AWAIT)
+                        || pc->Is(E_Token::CT_CO_YIELD))
                      && options::indent_single_after_return()))
                {
                   // apply normal single indentation
@@ -3235,8 +3274,8 @@ void indent_text()
             log_indent();
          }
       }
-      else if (  pc->Is(CT_OC_SCOPE)
-              || pc->Is(CT_TYPEDEF))
+      else if (  pc->Is(E_Token::CT_OC_SCOPE)
+              || pc->Is(E_Token::CT_TYPEDEF))
       {
          frm.push(pc, __func__, __LINE__);
          // Issue #405
@@ -3267,31 +3306,31 @@ void indent_text()
             log_indent();
          }
       }
-      else if (pc->Is(CT_C99_MEMBER))
+      else if (pc->Is(E_Token::CT_C99_MEMBER))
       {
          // nothing to do
       }
-      else if (pc->Is(CT_WHERE_SPEC))
+      else if (pc->Is(E_Token::CT_WHERE_SPEC))
       {
          /* class indentation is ok already, just need to adjust func */
          /* TODO: make this configurable, obviously.. */
-         if (  pc->GetParentType() == CT_FUNC_DEF
-            || pc->GetParentType() == CT_FUNC_PROTO
-            || (  pc->GetParentType() == CT_STRUCT
-               && frm.top().GetOpenToken() != CT_CLASS_COLON))
+         if (  pc->GetParentType() == E_Token::CT_FUNC_DEF
+            || pc->GetParentType() == E_Token::CT_FUNC_PROTO
+            || (  pc->GetParentType() == E_Token::CT_STRUCT
+               && frm.top().GetOpenToken() != E_Token::CT_CLASS_COLON))
          {
             indent_column_set(frm.top().GetIndent() + 4);
          }
       }
       else if (  options::indent_inside_ternary_operator()
-              && (  pc->Is(CT_QUESTION)
-                 || pc->Is(CT_COND_COLON))) // Issue #1130, #1715
+              && (  pc->Is(E_Token::CT_QUESTION)
+                 || pc->Is(E_Token::CT_COND_COLON))) // Issue #1130, #1715
       {
          log_rule_B("indent_inside_ternary_operator");
 
          // Pop any colons before because they should already be processed
-         while (  pc->Is(CT_COND_COLON)
-               && frm.top().GetOpenToken() == CT_COND_COLON)
+         while (  pc->Is(E_Token::CT_COND_COLON)
+               && frm.top().GetOpenToken() == E_Token::CT_COND_COLON)
          {
             frm.pop(__func__, __LINE__, pc);
          }
@@ -3299,11 +3338,11 @@ void indent_text()
 
          // Pop Question from stack in ternary operator
          if (  options::indent_inside_ternary_operator()
-            && pc->Is(CT_COND_COLON)
-            && frm.top().GetOpenToken() == CT_QUESTION)
+            && pc->Is(E_Token::CT_COND_COLON)
+            && frm.top().GetOpenToken() == E_Token::CT_QUESTION)
          {
-            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
             frm.pop(__func__, __LINE__, pc);
             indent_column_set(frm.top().GetIndentTmp());
          }
@@ -3315,10 +3354,10 @@ void indent_text()
          frm.top().SetIndentTmp(frm.top().GetIndent());
          log_indent_tmp();
       }
-      else if (  pc->Is(CT_LAMBDA)
+      else if (  pc->Is(E_Token::CT_LAMBDA)
               && (  language_is_set(lang_flag_e::LANG_CS)
                  || language_is_set(lang_flag_e::LANG_JAVA))
-              && pc->GetNextNcNnlNpp()->IsNot(CT_BRACE_OPEN)
+              && pc->GetNextNcNnlNpp()->IsNot(E_Token::CT_BRACE_OPEN)
               && options::indent_cs_delegate_body())
       {
          log_rule_B("indent_cs_delegate_body");
@@ -3344,9 +3383,9 @@ void indent_text()
          log_indent_tmp();
       }
       else if (  options::indent_oc_inside_msg_sel()
-              && (  pc->Is(CT_OC_MSG_FUNC)
-                 || pc->Is(CT_OC_MSG_NAME))
-              && pc->GetNextNcNnl()->Is(CT_OC_COLON)) // Issue #2658
+              && (  pc->Is(E_Token::CT_OC_MSG_FUNC)
+                 || pc->Is(E_Token::CT_OC_MSG_NAME))
+              && pc->GetNextNcNnl()->Is(E_Token::CT_OC_COLON)) // Issue #2658
       {
          log_rule_B("indent_oc_inside_msg_sel");
          // Pop the OC msg name that is on the top of the stack
@@ -3362,12 +3401,12 @@ void indent_text()
       else if (pc->IsComment())
       {
          // Issue #3294
-         Chunk *next = pc->GetNext();
+         Chunk const *next = pc->GetNext();
 
-         if (next->Is(CT_COND_COLON))
+         if (next->Is(E_Token::CT_COND_COLON))
          {
-            LOG_FMT(LINDLINE, "%s(%d): Comment and COND_COLON: pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d): Comment and COND_COLON: pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
             frm.pop(__func__, __LINE__, pc);
          }
 // uncomment the line below to get debug info
@@ -3377,8 +3416,8 @@ void indent_text()
          {
             // anything else?
             // Issue #3294
-            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+            LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), text, get_token_name(pc->GetType()));
             LOG_FMT(LSPACE, "\n\n%s(%d): WARNING: unrecognize indent_text:\n",
                     __func__, __LINE__);
          }
@@ -3388,8 +3427,8 @@ void indent_text()
       {
          // anything else?
 #ifdef ANYTHING_ELSE
-         LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+         LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), text, get_token_name(pc->GetType()));
          LOG_FMT(LSPACE, "\n\n%s(%d): WARNING: unrecognize indent_text:\n",
                  __func__, __LINE__);
 #endif /* ANYTHING_ELSE */
@@ -3401,12 +3440,12 @@ void indent_text()
 
       if (  options::indent_shift() == 1
          && !pc->TestFlags(PCF_IN_ENUM)
-         && pc->GetParentType() != CT_OPERATOR
+         && pc->GetParentType() != E_Token::CT_OPERATOR
          && !pc->IsComment()
-         && pc->IsNot(CT_BRACE_OPEN)
+         && pc->IsNot(E_Token::CT_BRACE_OPEN)
          && !pc->IsEmptyText())
       {
-         if (pc->Is(CT_SHIFT))
+         if (pc->Is(E_Token::CT_SHIFT))
          {
             in_shift      = true;
             current_shift = pc;
@@ -3415,25 +3454,25 @@ void indent_text()
          if (  in_shift
             && (  (  pc->GetLevel() < current_shift->GetLevel()
                   && (  pc->IsParenClose()
-                     || pc->Is(CT_BRACE_CLOSE)))
+                     || pc->Is(E_Token::CT_BRACE_CLOSE)))
                || (  pc->GetLevel() == current_shift->GetLevel()
-                  && (  pc->Is(CT_COMMA)
-                     || pc->Is(CT_SEMICOLON)
-                     || pc->Is(CT_COMPARE)
-                     || pc->Is(CT_SCOMPARE)
-                     || pc->Is(CT_BOOL)
-                     || pc->Is(CT_SBOOL)))))
+                  && (  pc->Is(E_Token::CT_COMMA)
+                     || pc->Is(E_Token::CT_SEMICOLON)
+                     || pc->Is(E_Token::CT_COMPARE)
+                     || pc->Is(E_Token::CT_SCOMPARE)
+                     || pc->Is(E_Token::CT_BOOL)
+                     || pc->Is(E_Token::CT_SBOOL)))))
          {
             in_shift      = false;
             current_shift = Chunk::NullChunkPtr;
          }
          LOG_FMT(LINDENT2, "%s(%d): in_shift is %s\n",
                  __func__, __LINE__, in_shift ? "TRUE" : "FALSE");
-         Chunk *prev2 = pc->GetPrevNc();
+         Chunk const *prev2 = pc->GetPrevNc();
          LOG_FMT(LINDENT2, "%s(%d): in_shift is %s\n",
                  __func__, __LINE__, in_shift ? "TRUE" : "FALSE");
 
-         if (  prev2->Is(CT_NEWLINE)
+         if (  prev2->Is(E_Token::CT_NEWLINE)
             && in_shift)
          {
             shiftcontcol = calc_indent_continue(frm);
@@ -3448,8 +3487,11 @@ void indent_text()
 
             for (int i = frm.size() - 1; i >= 0; i--)
             {
-               if (  frm.at(i).GetOpenToken() == CT_RETURN
-                  || frm.at(i).GetOpenToken() == CT_ASSIGN)
+               if (  frm.at(i).GetOpenToken() == E_Token::CT_RETURN
+                  || frm.at(i).GetOpenToken() == E_Token::CT_CO_RETURN
+                  || frm.at(i).GetOpenToken() == E_Token::CT_CO_AWAIT
+                  || frm.at(i).GetOpenToken() == E_Token::CT_CO_YIELD
+                  || frm.at(i).GetOpenToken() == E_Token::CT_ASSIGN)
                {
                   need_workaround = true;
                   sub             = frm.size() - i;
@@ -3466,8 +3508,8 @@ void indent_text()
 
       // Handle variable definition continuation indenting
       if (  vardefcol == 0
-         && (  pc->Is(CT_WORD)
-            || pc->Is(CT_FUNC_CTOR_VAR))
+         && (  pc->Is(E_Token::CT_WORD)
+            || pc->Is(E_Token::CT_FUNC_CTOR_VAR))
          && !pc->TestFlags(PCF_IN_FCN_DEF)
          && pc->TestFlags(PCF_VAR_1ST_DEF))
       {
@@ -3496,9 +3538,9 @@ void indent_text()
             // Issue #3010
             vardefcol = pc->GetColumn();
             // BUT, we need to skip backward over any '*'
-            Chunk *tmp = pc->GetPrevNc();
+            Chunk const *tmp = pc->GetPrevNc();
 
-            while (tmp->Is(CT_PTR_TYPE))
+            while (tmp->Is(E_Token::CT_PTR_TYPE))
             {
                vardefcol = tmp->GetColumn();
                tmp       = tmp->GetPrevNc();
@@ -3506,11 +3548,11 @@ void indent_text()
             // BUT, we need to skip backward over any '::' or TYPE
             //tmp = pc->GetPrevNc();
 
-            //if (tmp->Is(CT_DC_MEMBER))
+            //if (tmp->Is(E_Token::CT_DC_MEMBER))
             //{
             //   // look for a type
             //   Chunk *tmp2 = tmp->GetPrevNc();
-            //   if (tmp2->Is(CT_TYPE))
+            //   if (tmp2->Is(E_Token::CT_TYPE))
             //   {
             //      // we have something like "SomeLongNamespaceName::Foo()"
             //      vardefcol = tmp2->GetColumn();
@@ -3522,9 +3564,9 @@ void indent_text()
       }
 
       if (  pc->IsSemicolon()
-         || (  pc->Is(CT_BRACE_OPEN)
-            && (  pc->GetParentType() == CT_FUNCTION
-               || pc->GetParentType() == CT_CLASS))) //Issue #3576
+         || (  pc->Is(E_Token::CT_BRACE_OPEN)
+            && (  pc->GetParentType() == E_Token::CT_FUNCTION
+               || pc->GetParentType() == E_Token::CT_CLASS))) //Issue #3576
       {
          vardefcol = 0;
       }
@@ -3557,33 +3599,32 @@ void indent_text()
           * everything else
           */
 
-         Chunk *prev  = pc->GetPrevNcNnl();
-         Chunk *prevv = prev->GetPrevNcNnl();
-         Chunk *next  = pc->GetNextNcNnl();
-
-         bool  do_vardefcol = false;
+         Chunk       *prev        = pc->GetPrevNcNnl();
+         Chunk const *prevv       = prev->GetPrevNcNnl();
+         Chunk const *next        = pc->GetNextNcNnl();
+         bool        do_vardefcol = false;
 
          if (  vardefcol > 0
             && pc->GetLevel() == pc->GetBraceLevel()
-            && (  prev->Is(CT_COMMA)
-               || prev->Is(CT_TYPE)
-               || prev->Is(CT_PTR_TYPE)
-               || prev->Is(CT_WORD)))
+            && (  prev->Is(E_Token::CT_COMMA)
+               || prev->Is(E_Token::CT_TYPE)
+               || prev->Is(E_Token::CT_PTR_TYPE)
+               || prev->Is(E_Token::CT_WORD)))
          {
-            Chunk *tmp = pc;
+            Chunk const *tmp = pc;
 
-            while (tmp->Is(CT_PTR_TYPE))
+            while (tmp->Is(E_Token::CT_PTR_TYPE))
             {
                tmp = tmp->GetNextNcNnl();
             }
             LOG_FMT(LINDENT2, "%s(%d): orig line is %zu, for '%s'",
-                    __func__, __LINE__, tmp->GetOrigLine(), tmp->Text());
+                    __func__, __LINE__, tmp->GetOrigLine(), tmp->GetLogText());
             LOG_FMT(LINDENT2, " tmp->GetFlags(): ");
             log_pcf_flags(LINDENT2, tmp->GetFlags());                   // Issue #2332
 
             if (  tmp->TestFlags(PCF_VAR_DEF)
-               && (  tmp->Is(CT_WORD)
-                  || tmp->Is(CT_FUNC_CTOR_VAR)))
+               && (  tmp->Is(E_Token::CT_WORD)
+                  || tmp->Is(E_Token::CT_FUNC_CTOR_VAR)))
             {
                do_vardefcol = true;
             }
@@ -3594,22 +3635,22 @@ void indent_text()
          {
             // no change
          }
-         else if (  pc->GetParentType() == CT_SQL_EXEC
+         else if (  pc->GetParentType() == E_Token::CT_SQL_EXEC
                  && options::indent_preserve_sql())
          {
             log_rule_B("indent_preserve_sql");
             reindent_line(pc, sql_col + (pc->GetOrigCol() - sql_orig_col));
             LOG_FMT(LINDENT, "Indent SQL: [%s] to %zu (%zu/%zu)\n",
-                    pc->Text(), pc->GetColumn(), sql_col, sql_orig_col);
+                    pc->GetLogText(), pc->GetColumn(), sql_col, sql_orig_col);
          }
          else if (  !options::indent_member_single()
                  && !pc->TestFlags(PCF_STMT_START)
-                 && (  pc->Is(CT_MEMBER)
-                    || (  pc->Is(CT_DC_MEMBER)
-                       && prev->Is(CT_TYPE))
-                    || (  prev->Is(CT_MEMBER)
-                       || (  prev->Is(CT_DC_MEMBER)
-                          && prevv->Is(CT_TYPE)))))
+                 && (  pc->Is(E_Token::CT_MEMBER)
+                    || (  pc->Is(E_Token::CT_DC_MEMBER)
+                       && prev->Is(E_Token::CT_TYPE))
+                    || (  prev->Is(E_Token::CT_MEMBER)
+                       || (  prev->Is(E_Token::CT_DC_MEMBER)
+                          && prevv->Is(E_Token::CT_TYPE)))))
          {
             log_rule_B("indent_member_single");
             log_rule_B("indent_member");
@@ -3630,7 +3671,7 @@ void indent_text()
                     __func__, __LINE__, pc->GetOrigLine(), shiftcontcol);
             reindent_line(pc, shiftcontcol);
          }
-         else if (  pc->Is(CT_NAMESPACE)
+         else if (  pc->Is(E_Token::CT_NAMESPACE)
                  && options::indent_namespace()
                  && options::indent_namespace_single_indent()
                  && frm.top().GetNsCount())
@@ -3641,8 +3682,8 @@ void indent_text()
                     __func__, __LINE__, pc->GetOrigLine(), frm.top().GetBraceIndent());
             reindent_line(pc, frm.top().GetBraceIndent());
          }
-         else if (  pc->Is(CT_STRING)
-                 && prev->Is(CT_STRING)
+         else if (  pc->Is(E_Token::CT_STRING)
+                 && prev->Is(E_Token::CT_STRING)
                  && options::indent_align_string())
          {
             log_rule_B("indent_align_string");
@@ -3654,11 +3695,11 @@ void indent_text()
             }
             else
             {
-               Chunk *tmp = prev;
+               Chunk const *tmp = prev;
 
                while (  tmp->GetPrev()->IsNotNullChunk()
-                     && (  tmp->GetPrev()->Is(CT_WORD)
-                        || tmp->GetPrev()->Is(CT_STRING)))
+                     && (  tmp->GetPrev()->Is(E_Token::CT_WORD)
+                        || tmp->GetPrev()->Is(E_Token::CT_STRING)))
                {
                   tmp = tmp->GetPrev();
                }
@@ -3674,14 +3715,14 @@ void indent_text()
                     __func__, __LINE__, pc->GetOrigLine(), frm.top().GetIndentTmp());
             indent_comment(pc, frm.top().GetIndentTmp());
          }
-         else if (pc->Is(CT_PREPROC))
+         else if (pc->Is(E_Token::CT_PREPROC))
          {
             LOG_FMT(LINDENT, "%s(%d): orig line is %zu, pp-indent => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, indent_column);
          }
          else if (  pc->IsParenClose()
-                 || pc->Is(CT_ANGLE_CLOSE))
+                 || pc->Is(E_Token::CT_ANGLE_CLOSE))
          {
             /*
              * This is a big hack. We assume that since we hit a paren close,
@@ -3690,17 +3731,17 @@ void indent_text()
             LOG_FMT(LINDLINE, "%s(%d): indent_column is %zu\n",
                     __func__, __LINE__, indent_column);
 
-            if (frm.lastPopped().GetOpenToken() == E_Token(pc->GetType() - 1))
+            if (frm.lastPopped().GetOpenToken() == pc->GetOpeningParen()->GetType())
             {
                // Issue # 405
-               LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
-               Chunk *ck1 = frm.lastPopped().GetOpenChunk();
-               LOG_FMT(LINDLINE, "%s(%d): ck1 orig line is %zu, orig col is %zu, Text() is '%s', GetType() is %s\n",
-                       __func__, __LINE__, ck1->GetOrigLine(), ck1->GetOrigCol(), ck1->Text(), get_token_name(ck1->GetType()));
-               Chunk *ck2 = ck1->GetPrev();
-               LOG_FMT(LINDLINE, "%s(%d): ck2 orig line is %zu, orig col is %zu, Text() is '%s', GetType() is %s\n",
-                       __func__, __LINE__, ck2->GetOrigLine(), ck2->GetOrigCol(), ck2->Text(), get_token_name(ck2->GetType()));
+               LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
+               Chunk const *ck1 = frm.lastPopped().GetOpenChunk();
+               LOG_FMT(LINDLINE, "%s(%d): ck1 orig line is %zu, orig col is %zu, text is '%s', GetType() is %s\n",
+                       __func__, __LINE__, ck1->GetOrigLine(), ck1->GetOrigCol(), ck1->GetLogText(), get_token_name(ck1->GetType()));
+               Chunk const *ck2 = ck1->GetPrev();
+               LOG_FMT(LINDLINE, "%s(%d): ck2 orig line is %zu, orig col is %zu, text is '%s', GetType() is %s\n",
+                       __func__, __LINE__, ck2->GetOrigLine(), ck2->GetOrigCol(), ck2->GetLogText(), get_token_name(ck2->GetType()));
 
                log_rule_B("indent_paren_close");
 
@@ -3761,48 +3802,48 @@ void indent_text()
                      // indent_paren_close is 2: Indent to the brace level
                      LOG_FMT(LINDLINE, "%s(%d): indent_paren_close is 2\n",
                              __func__, __LINE__);
-                     LOG_FMT(LINDLINE, "%s(%d): ck2 orig line is %zu, orig col is %zu, ck2->Text() is '%s'\n",
-                             __func__, __LINE__, ck2->GetOrigLine(), ck2->GetOrigCol(), ck2->Text());
+                     LOG_FMT(LINDLINE, "%s(%d): ck2 orig line is %zu, orig col is %zu, ck2->text is '%s'\n",
+                             __func__, __LINE__, ck2->GetOrigLine(), ck2->GetOrigCol(), ck2->GetLogText());
 
-                     if (pc->GetPrev()->GetType() == CT_NEWLINE)
+                     if (pc->GetPrev()->GetType() == E_Token::CT_NEWLINE)
                      {
-                        LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-                                __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+                        LOG_FMT(LINDLINE, "%s(%d): orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                                __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
                         LOG_FMT(LINDLINE, "%s(%d): prev is <newline>\n",
                                 __func__, __LINE__);
-                        Chunk *search = pc;
+                        Chunk const *search = pc;
 
                         while (search->GetNext()->IsParenClose())
                         {
                            search = search->GetNext();
                         }
-                        Chunk *searchNext = search->GetNext();
+                        Chunk const *searchNext = search->GetNext();
 
                         // Issue #3407 - Skip over a possible 'noexcept' keyword before going forward.
-                        if (searchNext->GetType() == CT_NOEXCEPT)
+                        if (searchNext->GetType() == E_Token::CT_NOEXCEPT)
                         {
                            searchNext = searchNext->GetNext();
                         }
 
-                        if (  searchNext->GetType() == CT_SEMICOLON
-                           || searchNext->GetType() == CT_MEMBER            // Issue #2582
-                           || searchNext->GetType() == CT_NEWLINE)
+                        if (  searchNext->GetType() == E_Token::CT_SEMICOLON
+                           || searchNext->GetType() == E_Token::CT_MEMBER            // Issue #2582
+                           || searchNext->GetType() == E_Token::CT_NEWLINE)
                         {
                            LOG_FMT(LINDLINE, "%s(%d):\n", __func__, __LINE__);
                            search = search->GetOpeningParen();
 
                            if (  options::indent_oc_inside_msg_sel()
-                              && search->GetPrevNcNnl()->Is(CT_OC_COLON)
-                              && (  frm.top().GetOpenToken() == CT_OC_MSG_FUNC
-                                 || frm.top().GetOpenToken() == CT_OC_MSG_NAME)) // Issue #2658
+                              && search->GetPrevNcNnl()->Is(E_Token::CT_OC_COLON)
+                              && (  frm.top().GetOpenToken() == E_Token::CT_OC_MSG_FUNC
+                                 || frm.top().GetOpenToken() == E_Token::CT_OC_MSG_NAME)) // Issue #2658
                            {
                               log_rule_B("indent_oc_inside_msg_sel");
                               // [Class Message:(...)<here>
                               indent_column_set(frm.top().GetOpenChunk()->GetColumn());
                            }
                            else if (  options::indent_inside_ternary_operator()
-                                   && (  frm.top().GetOpenToken() == CT_QUESTION
-                                      || frm.top().GetOpenToken() == CT_COND_COLON)) // Issue #1130, #1715
+                                   && (  frm.top().GetOpenToken() == E_Token::CT_QUESTION
+                                      || frm.top().GetOpenToken() == E_Token::CT_COND_COLON)) // Issue #1130, #1715
                            {
                               log_rule_B("indent_inside_ternary_operator");
                               indent_column_set(frm.top().GetIndent());
@@ -3824,18 +3865,18 @@ void indent_text()
             }
             size_t indent_value = 0;
             LOG_FMT(LINDENT, "%s(%d): orig line is %zu, closing parenthesis => %zu, text is '%s'\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             LOG_FMT(LINDENT, "%s(%d): [%s/%s]\n",
                     __func__, __LINE__,
                     get_token_name(pc->GetType()), get_token_name(pc->GetParentType()));
-            Chunk *prev2 = pc->GetPrev();                  // Issue #2930
+            Chunk const *prev2 = pc->GetPrev();                  // Issue #2930
             LOG_FMT(LINDENT, "%s(%d): prev2 is orig line is %zu, text is '%s'\n",
-                    __func__, __LINE__, prev2->GetOrigLine(), prev2->Text());
-            Chunk *next2 = pc->GetNext();
+                    __func__, __LINE__, prev2->GetOrigLine(), prev2->GetLogText());
+            Chunk const *next2 = pc->GetNext();
             LOG_FMT(LINDENT, "%s(%d): next2 is orig line is %zu, text is '%s'\n",
-                    __func__, __LINE__, next2->GetOrigLine(), next2->Text());
+                    __func__, __LINE__, next2->GetOrigLine(), next2->GetLogText());
 
-            if (  pc->GetParentType() == CT_FUNC_DEF
+            if (  pc->GetParentType() == E_Token::CT_FUNC_DEF
                && prev2->IsNewline()
                && next2->IsNewline())
             {
@@ -3855,7 +3896,7 @@ void indent_text()
             }
             reindent_line(pc, indent_value);
          }
-         else if (pc->Is(CT_COMMA))
+         else if (pc->Is(E_Token::CT_COMMA))
          {
             bool indent_align  = false;
             bool indent_ignore = false;
@@ -3882,37 +3923,37 @@ void indent_text()
                indent_column_set(frm.top().GetOpenChunk()->GetColumn());
             }
             LOG_FMT(LINDENT, "%s(%d): %zu] comma => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, indent_column);
          }
          else if (  options::indent_func_const()
-                 && pc->Is(CT_QUALIFIER)
-                 && strncasecmp(pc->Text(), "const", pc->Len()) == 0
-                 && (  next->Is(CT_BRACED)
+                 && pc->Is(E_Token::CT_QUALIFIER)
+                 && strncasecmp(pc->GetLogText(), "const", pc->Len()) == 0
+                 && (  next->Is(E_Token::CT_BRACED)
                     || next->IsBraceOpen()
-                    || next->Is(CT_NEWLINE)
-                    || next->Is(CT_SEMICOLON)
-                    || next->Is(CT_THROW)))
+                    || next->Is(E_Token::CT_NEWLINE)
+                    || next->Is(E_Token::CT_SEMICOLON)
+                    || next->Is(E_Token::CT_THROW)))
          {
             // indent const - void GetFoo(void)\n const\n { return (m_Foo); }
             log_rule_B("indent_func_const");
             indent_column_set(frm.top().GetIndent() + options::indent_func_const());
             LOG_FMT(LINDENT, "%s(%d): %zu] const => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, indent_column);
          }
          else if (  options::indent_func_throw()
-                 && pc->Is(CT_THROW)
-                 && pc->GetParentType() != CT_NONE)
+                 && pc->Is(E_Token::CT_THROW)
+                 && pc->GetParentType() != E_Token::CT_NONE)
          {
             // indent throw - void GetFoo(void)\n throw()\n { return (m_Foo); }
             log_rule_B("indent_func_throw");
             indent_column_set(options::indent_func_throw());
             LOG_FMT(LINDENT, "%s(%d): %zu] throw => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, indent_column);
          }
-         else if (pc->Is(CT_SEMICOLON))
+         else if (pc->Is(E_Token::CT_SEMICOLON))
          {
             if (  pc->TestFlags(PCF_IN_FOR)
                && options::indent_semicolon_for_paren())
@@ -3928,7 +3969,7 @@ void indent_text()
                                 indent_column + pc->Len() + 1);
                }
                LOG_FMT(LINDENT, "%s(%d): %zu] SEMICOLON => %zu [%s]\n",
-                       __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                       __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
                reindent_line(pc, indent_column);
             }
             else
@@ -3940,11 +3981,11 @@ void indent_text()
                   indent_column_set(pc->GetOrigCol());
                }
                LOG_FMT(LINDENT, "%s(%d): %zu] semicolon => %zu [%s]\n",
-                       __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                       __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
                reindent_line(pc, indent_column);
             }
          }
-         else if (pc->Is(CT_BOOL))
+         else if (pc->Is(E_Token::CT_BOOL))
          {
             if (frm.top().GetOpenChunk()->IsParenOpen())
             {
@@ -3977,11 +4018,11 @@ void indent_text()
                }
             }
             LOG_FMT(LINDENT, "%s(%d): %zu] bool => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, indent_column);
          }
-         else if (  pc->Is(CT_ARITH)
-                 || pc->Is(CT_CARET))
+         else if (  pc->Is(E_Token::CT_ARITH)
+                 || pc->Is(E_Token::CT_CARET))
          {
             log_rule_B("indent_ignore_arith");
 
@@ -3990,10 +4031,10 @@ void indent_text()
                indent_column_set(pc->GetOrigCol());
             }
             LOG_FMT(LINDENT, "%s(%d): %zu] arith => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, indent_column);
          }
-         else if (pc->Is(CT_SHIFT))
+         else if (pc->Is(E_Token::CT_SHIFT))
          {
             log_rule_B("indent_shift");
 
@@ -4002,10 +4043,10 @@ void indent_text()
                indent_column_set(pc->GetOrigCol());
             }
             LOG_FMT(LINDENT, "%s(%d): %zu] shift => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, indent_column);
          }
-         else if (pc->Is(CT_ASSIGN))
+         else if (pc->Is(E_Token::CT_ASSIGN))
          {
             log_rule_B("indent_ignore_assign");
 
@@ -4014,14 +4055,14 @@ void indent_text()
                indent_column_set(pc->GetOrigCol());
             }
             LOG_FMT(LINDENT, "%s(%d): %zu] assign => %zu [%s]\n",
-                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
             reindent_line(pc, indent_column);
          }
          else if (  options::indent_ternary_operator() == 1
-                 && prev->Is(CT_COND_COLON))
+                 && prev->Is(E_Token::CT_COND_COLON))
          {
             log_rule_B("indent_ternary_operator");
-            Chunk *tmp = prev->GetPrevType(CT_QUESTION);
+            Chunk const *tmp = prev->GetPrevType(E_Token::CT_QUESTION);
 
             if (tmp->IsNotNullChunk())
             {
@@ -4030,28 +4071,28 @@ void indent_text()
                if (tmp->IsNotNullChunk())
                {
                   LOG_FMT(LINDENT, "%s: %zu] ternarydefcol => %zu [%s]\n",
-                          __func__, pc->GetOrigLine(), tmp->GetColumn(), pc->Text());
+                          __func__, pc->GetOrigLine(), tmp->GetColumn(), pc->GetLogText());
                   reindent_line(pc, tmp->GetColumn());
                }
             }
          }
          else if (  options::indent_ternary_operator() == 2
-                 && pc->Is(CT_COND_COLON))
+                 && pc->Is(E_Token::CT_COND_COLON))
          {
             log_rule_B("indent_ternary_operator");
             // get the parent, the QUESTION
-            Chunk *question = pc->GetParent();
+            Chunk const *question = pc->GetParent();
 
             if (question->IsNotNullChunk())
             {
                LOG_FMT(LINDENT, "%s: %zu] ternarydefcol => %zu [%s]\n",
-                       __func__, pc->GetOrigLine(), question->GetColumn(), pc->Text());
+                       __func__, pc->GetOrigLine(), question->GetColumn(), pc->GetLogText());
                reindent_line(pc, question->GetColumn());
             }
          }
          else if (  options::indent_oc_inside_msg_sel()
-                 && (  pc->Is(CT_OC_MSG_FUNC)
-                    || pc->Is(CT_OC_MSG_NAME))) // Issue #2658
+                 && (  pc->Is(E_Token::CT_OC_MSG_FUNC)
+                    || pc->Is(E_Token::CT_OC_MSG_NAME))) // Issue #2658
          {
             log_rule_B("indent_oc_inside_msg_sel");
             reindent_line(pc, frm.top().GetIndent());
@@ -4066,7 +4107,7 @@ void indent_text()
                LOG_FMT(LINDPC, "%s(%d): (frm.at(ttidx).pc)->GetParentType() is %s\n",
                        __func__, __LINE__, get_token_name((frm.at(ttidx).GetOpenChunk())->GetParentType()));
 
-               if ((frm.at(ttidx).GetOpenChunk())->GetParentType() == CT_FUNC_CALL)
+               if ((frm.at(ttidx).GetOpenChunk())->GetParentType() == E_Token::CT_FUNC_CALL)
                {
                   LOG_FMT(LINDPC, "FUNC_CALL OK [%d]\n", __LINE__);
 
@@ -4083,38 +4124,38 @@ void indent_text()
                   }
                }
             }
-            LOG_FMT(LINDENT, "%s(%d): pc->line is %zu, pc->GetColumn() is %zu, pc->Text() is '%s, indent_column is %zu\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetColumn(), pc->Text(), indent_column);
+            LOG_FMT(LINDENT, "%s(%d): pc->line is %zu, pc->GetColumn() is %zu, text is '%s, indent_column is %zu\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetColumn(), pc->GetLogText(), indent_column);
 
             if (  use_indent
-               && pc->IsNot(CT_PP_IGNORE)) // Leave indentation alone for PP_IGNORE tokens
+               && pc->IsNot(E_Token::CT_PP_IGNORE)) // Leave indentation alone for PP_IGNORE tokens
             {
                log_rule_B("pos_conditional");
 
-               if (  (  pc->Is(CT_QUESTION)      // Issue #2101
-                     || pc->Is(CT_COND_COLON))   // Issue #2101
+               if (  (  pc->Is(E_Token::CT_QUESTION)      // Issue #2101
+                     || pc->Is(E_Token::CT_COND_COLON))   // Issue #2101
                   && options::pos_conditional() == TP_IGNORE)
                {
                   // do not indent this line
                   LOG_FMT(LINDENT, "%s(%d): %zu] don't indent this line\n",
                           __func__, __LINE__, pc->GetOrigLine());
                }
-               else if (pc->Is(CT_BREAK))
+               else if (pc->Is(E_Token::CT_BREAK))
                {
                   // Issue #1692
                   log_rule_B("indent_switch_break_with_case");
 
                   // Issue #2281
                   if (  options::indent_switch_break_with_case()
-                     && pc->GetTypeOfParent() == CT_SWITCH)
+                     && pc->GetTypeOfParent() == E_Token::CT_SWITCH)
                   {
                      // look for a case before Issue #2735
-                     Chunk *whereIsCase = pc->GetPrevType(CT_CASE, pc->GetLevel());
+                     Chunk const *whereIsCase = pc->GetPrevType(E_Token::CT_CASE, pc->GetLevel());
 
                      if (whereIsCase->IsNotNullChunk())
                      {
-                        LOG_FMT(LINDENT, "%s(%d): orig line is %zu, orig col is %zu, Text() is '%s'\n",
-                                __func__, __LINE__, whereIsCase->GetOrigLine(), whereIsCase->GetOrigCol(), whereIsCase->Text());
+                        LOG_FMT(LINDENT, "%s(%d): orig line is %zu, orig col is %zu, text is '%s'\n",
+                                __func__, __LINE__, whereIsCase->GetOrigLine(), whereIsCase->GetOrigCol(), whereIsCase->GetLogText());
                         LOG_FMT(LINDENT, "%s(%d): column is %zu\n",
                                 __func__, __LINE__, whereIsCase->GetColumn());
                         reindent_line(pc, whereIsCase->GetColumn());
@@ -4123,22 +4164,22 @@ void indent_text()
                   else
                   {
                      LOG_FMT(LINDENT, "%s(%d): orig line is %zu, indent_column set to %zu, for '%s'\n",
-                             __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                             __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
                      reindent_line(pc, indent_column);
                   }
                }
-               else if (  pc->Is(CT_MEMBER)                      // Issue #2890
+               else if (  pc->Is(E_Token::CT_MEMBER)                      // Issue #2890
                        && language_is_set(lang_flag_e::LANG_CPP))
                {
                   // comment name: XXXXXXXXXXXXXXXXXXXXXXXXXX
                   LOG_FMT(LINDENT, "%s(%d): orig line is %zu, indent_column set to %zu, for '%s'\n",
-                          __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                          __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
                   const size_t frm_size = frm.size();
                   LOG_FMT(LINDPC, "%s(%d): frm_size is %zu\n",
                           __func__, __LINE__, frm_size);
                   // get pc
-                  LOG_FMT(LINDPC, "%s(%d): Text() is '%s', (frm.at(frm_size - 1).pc)->GetType() is %s\n",
-                          __func__, __LINE__, (frm.at(frm_size - 1).GetOpenChunk())->Text(), get_token_name((frm.at(frm_size - 1).GetOpenChunk())->GetType()));
+                  LOG_FMT(LINDPC, "%s(%d): text is '%s', (frm.at(frm_size - 1).pc)->GetType() is %s\n",
+                          __func__, __LINE__, (frm.at(frm_size - 1).GetOpenChunk())->GetLogText(), get_token_name((frm.at(frm_size - 1).GetOpenChunk())->GetType()));
                   // get the token before
                   const size_t temp_ttidx = frm_size - 2;
 
@@ -4149,15 +4190,15 @@ void indent_text()
                   }
                   else
                   {
-                     Chunk *token_before = frm.at(temp_ttidx).GetOpenChunk();
-                     LOG_FMT(LINDPC, "%s(%d): Text() is '%s', token_before->GetType() is %s\n",
-                             __func__, __LINE__, token_before->Text(), get_token_name(token_before->GetType()));
+                     Chunk const *token_before = frm.at(temp_ttidx).GetOpenChunk();
+                     LOG_FMT(LINDPC, "%s(%d): text is '%s', token_before->GetType() is %s\n",
+                             __func__, __LINE__, token_before->GetLogText(), get_token_name(token_before->GetType()));
 
-                     size_t vor_col = 0;
+                     size_t vor_col;
 
-                     if (token_before->Is(CT_ASSIGN))
+                     if (token_before->Is(E_Token::CT_ASSIGN))
                      {
-                        Chunk *before_Assign = frm.at(temp_ttidx - 1).GetOpenChunk();
+                        Chunk const *before_Assign = frm.at(temp_ttidx - 1).GetOpenChunk();
 
                         if (before_Assign->IsNullChunk())
                         {
@@ -4166,24 +4207,24 @@ void indent_text()
                         else
                         {
                            vor_col = before_Assign->GetColumn();
-                           LOG_FMT(LINDPC, "%s(%d): Text() is '%s', before_Assign->GetType() is %s, column is %zu\n",
-                                   __func__, __LINE__, before_Assign->Text(), get_token_name(before_Assign->GetType()), vor_col);
+                           LOG_FMT(LINDPC, "%s(%d): text is '%s', before_Assign->GetType() is %s, column is %zu\n",
+                                   __func__, __LINE__, before_Assign->GetLogText(), get_token_name(before_Assign->GetType()), vor_col);
                            indent_column = vor_col + 2 * indent_size;
                         }
                      }
-                     else if (token_before->Is(CT_BRACE_OPEN))
+                     else if (token_before->Is(E_Token::CT_BRACE_OPEN))
                      {
                         vor_col = token_before->GetColumn();
-                        LOG_FMT(LINDPC, "%s(%d): Text() is '%s', token_before->GetType() is %s, column is %zu\n",
-                                __func__, __LINE__, token_before->Text(), get_token_name(token_before->GetType()), vor_col);
+                        LOG_FMT(LINDPC, "%s(%d): text is '%s', token_before->GetType() is %s, column is %zu\n",
+                                __func__, __LINE__, token_before->GetLogText(), get_token_name(token_before->GetType()), vor_col);
                         indent_column = vor_col + 2 * indent_size;
                      }
-                     else if (token_before->Is(CT_RETURN))
+                     else if (token_before->Is(E_Token::CT_RETURN))
                      {
-                        Chunk *before_Return = frm.at(temp_ttidx - 1).GetOpenChunk();
+                        Chunk const *before_Return = frm.at(temp_ttidx - 1).GetOpenChunk();
                         vor_col = before_Return->GetColumn();
-                        LOG_FMT(LINDPC, "%s(%d): Text() is '%s', before_Return->GetType() is %s, column is %zu\n",
-                                __func__, __LINE__, before_Return->Text(), get_token_name(before_Return->GetType()), vor_col);
+                        LOG_FMT(LINDPC, "%s(%d): text is '%s', before_Return->GetType() is %s, column is %zu\n",
+                                __func__, __LINE__, before_Return->GetLogText(), get_token_name(before_Return->GetType()), vor_col);
                         indent_column = vor_col + 2 * indent_size;
                      }
                      else
@@ -4197,7 +4238,7 @@ void indent_text()
                else
                {
                   LOG_FMT(LINDENT, "%s(%d): orig line is %zu, indent_column set to %zu, for '%s'\n",
-                          __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->Text());
+                          __func__, __LINE__, pc->GetOrigLine(), indent_column, pc->GetLogText());
                   reindent_line(pc, indent_column);
                }
             }
@@ -4210,9 +4251,9 @@ void indent_text()
          }
          did_newline = false;
 
-         if (  pc->Is(CT_SQL_EXEC)
-            || pc->Is(CT_SQL_BEGIN)
-            || pc->Is(CT_SQL_END))
+         if (  pc->Is(E_Token::CT_SQL_EXEC)
+            || pc->Is(E_Token::CT_SQL_BEGIN)
+            || pc->Is(E_Token::CT_SQL_END))
          {
             sql_col      = pc->GetColumn();
             sql_orig_col = pc->GetOrigCol();
@@ -4222,7 +4263,7 @@ void indent_text()
          if (pc->TestFlags(PCF_VAR_TYPE))
          {
             if (  !frm.top().GetNonVardef()
-               && (frm.top().GetOpenToken() == CT_BRACE_OPEN))
+               && (frm.top().GetOpenToken() == E_Token::CT_BRACE_OPEN))
             {
                log_rule_B("indent_var_def_blk");
                int val = options::indent_var_def_blk();
@@ -4235,7 +4276,7 @@ void indent_text()
                            ? (indent + val) : 0;                      // reduce, else 0
 
                   LOG_FMT(LINDENT, "%s(%d): %zu] var_type indent => %zu [%s]\n",
-                          __func__, __LINE__, pc->GetOrigLine(), indent, pc->Text());
+                          __func__, __LINE__, pc->GetOrigLine(), indent, pc->GetLogText());
                   reindent_line(pc, indent);
                }
             }
@@ -4248,8 +4289,8 @@ void indent_text()
 
       // if we hit a newline, reset indent_tmp
       if (  pc->IsNewline()
-         || pc->Is(CT_COMMENT_MULTI)
-         || pc->Is(CT_COMMENT_CPP))
+         || pc->Is(E_Token::CT_COMMENT_MULTI)
+         || pc->Is(E_Token::CT_COMMENT_CPP))
       {
          log_indent();
          frm.top().SetIndentTmp(frm.top().GetIndent());
@@ -4259,9 +4300,9 @@ void indent_text()
           * Handle the case of a multi-line #define w/o anything on the
           * first line (indent_tmp will be 1 or 0)
           */
-         if (  pc->Is(CT_NL_CONT)
+         if (  pc->Is(E_Token::CT_NL_CONT)
             && frm.top().GetIndentTmp() <= indent_size
-            && frm.top().GetOpenToken() != CT_PP_DEFINE)
+            && frm.top().GetOpenToken() != E_Token::CT_PP_DEFINE)
          {
             frm.top().SetIndentTmp(indent_size + 1);
             log_indent_tmp();
@@ -4273,11 +4314,11 @@ void indent_text()
       log_rule_B("indent_xml_string");
 
       if (  options::indent_xml_string() > 0
-         && pc->Is(CT_STRING)
+         && pc->Is(E_Token::CT_STRING)
          && pc->Len() > 4
-         && pc->GetStr()[1] == '<'
-         && pc->GetStr()[2] != '/'
-         && pc->GetStr()[pc->Len() - 3] != '/')
+         && pc->GetText()[1] == '<'
+         && pc->GetText()[2] != '/'
+         && pc->GetText()[pc->Len() - 3] != '/')
       {
          if (xml_indent <= 0)
          {
@@ -4289,14 +4330,14 @@ void indent_text()
       // Issue #672
       log_rule_B("indent_continue_class_head");
 
-      if (  pc->Is(CT_CLASS)
+      if (  pc->Is(E_Token::CT_CLASS)
          && (  language_is_set(lang_flag_e::LANG_CPP)
             || language_is_set(lang_flag_e::LANG_JAVA))
          && (  options::indent_ignore_first_continue()
             || options::indent_continue_class_head() != 0)
          && !classFound)
       {
-         LOG_FMT(LINDENT, "%s(%d): orig line is %zu, CT_CLASS found, OPEN IT\n",
+         LOG_FMT(LINDENT, "%s(%d): orig line is %zu, E_Token::CT_CLASS found, OPEN IT\n",
                  __func__, __LINE__, pc->GetOrigLine());
          frm.push(pc, __func__, __LINE__);
 
@@ -4317,12 +4358,12 @@ void indent_text()
       }
       pc = pc->GetNext();
 
-      if (pc->Is(CT_SPACE))                       // Issue #3710
+      if (pc->Is(E_Token::CT_SPACE))                       // Issue #3710
       {
          pc = pc->GetNext();
       }
-      LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, Text() is '%s', type is %s\n",
-              __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+      LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+              __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
    }
 null_pc:
 
@@ -4335,7 +4376,7 @@ null_pc:
 
    // Throw out any VBRACE_OPEN at the end - implied with the end of file
    while (  !frm.empty()
-         && frm.top().GetOpenToken() == CT_VBRACE_OPEN)
+         && frm.top().GetOpenToken() == E_Token::CT_VBRACE_OPEN)
    {
       frm.pop(__func__, __LINE__, pc);
    }
@@ -4351,8 +4392,11 @@ null_pc:
       exit(EX_IOERR);
    }
 
-   LOG_FMT(LINDLINE, "%s(%d): before quick_align_again\n", __func__, __LINE__);
-   quick_align_again();
+   if (align_again)
+   {
+      LOG_FMT(LINDLINE, "%s(%d): before quick_align_again\n", __func__, __LINE__);
+      quick_align_again();
+   }
    quick_indent_again();
    LOG_FMT(LINDLINE, "%s(%d): after quick_align_again\n", __func__, __LINE__);
 } // indent_text
@@ -4384,7 +4428,7 @@ static bool single_line_comment_indent_rule_applies(Chunk *start, bool forward)
       {
          nl_count = 0;
       }
-      else if (  pc->Is(CT_COMMENT_MULTI)
+      else if (  pc->Is(E_Token::CT_COMMENT_MULTI)
               || (forward && pc->IsBraceClose())
               || (!forward && pc->IsBraceOpen()))
       {
@@ -4403,36 +4447,36 @@ static bool single_line_comment_indent_rule_applies(Chunk *start, bool forward)
 } // single_line_comment_indent_rule_applies
 
 
-static bool is_end_of_assignment(Chunk *pc, const ParsingFrame &frm)
+static bool is_end_of_assignment(Chunk const *pc, const ParsingFrame &frm)
 {
-   return(  (  frm.top().GetOpenToken() == CT_ASSIGN_NL
-            || frm.top().GetOpenToken() == CT_MEMBER
-            || frm.top().GetOpenToken() == CT_ASSIGN)
+   return(  (  frm.top().GetOpenToken() == E_Token::CT_ASSIGN_NL
+            || frm.top().GetOpenToken() == E_Token::CT_MEMBER
+            || frm.top().GetOpenToken() == E_Token::CT_ASSIGN)
          && (  pc->IsSemicolon()
-            || pc->Is(CT_COMMA)
-            || pc->Is(CT_BRACE_OPEN)
-            || pc->Is(CT_SPAREN_CLOSE)
-            || (  pc->Is(CT_SQUARE_OPEN)
-               && pc->GetParentType() == CT_ASSIGN))
-         && pc->GetParentType() != CT_CPP_LAMBDA);
+            || pc->Is(E_Token::CT_COMMA)
+            || pc->Is(E_Token::CT_BRACE_OPEN)
+            || pc->Is(E_Token::CT_SPAREN_CLOSE)
+            || (  pc->Is(E_Token::CT_SQUARE_OPEN)
+               && pc->GetParentType() == E_Token::CT_ASSIGN))
+         && pc->GetParentType() != E_Token::CT_CPP_LAMBDA);
 }
 
 
 static size_t calc_comment_next_col_diff(Chunk *pc)
 {
-   Chunk *next = pc; // assumes pc has a comment type
+   Chunk const *next = pc; // assumes pc has a comment type
 
-   LOG_FMT(LCMTIND, "%s(%d): next->Text() is '%s'\n",
-           __func__, __LINE__, next->Text());
+   LOG_FMT(LCMTIND, "%s(%d): next->text is '%s'\n",
+           __func__, __LINE__, next->GetLogText());
 
    // Note: every comment is squashed into a single token
    // (including newline chars for multiline comments) and is followed by
    // a newline token (unless there are no more tokens left)
    do
    {
-      Chunk *newline_token = next->GetNext();
-      LOG_FMT(LCMTIND, "%s(%d): newline_token->Text() is '%s', orig line is %zu, orig col is %zu\n",
-              __func__, __LINE__, newline_token->Text(), newline_token->GetOrigLine(), newline_token->GetOrigCol());
+      Chunk const *newline_token = next->GetNext();
+      LOG_FMT(LCMTIND, "%s(%d): newline_token->text is '%s', orig line is %zu, orig col is %zu\n",
+              __func__, __LINE__, newline_token->GetLogText(), newline_token->GetOrigLine(), newline_token->GetOrigCol());
 
       if (  newline_token->IsNullChunk()
          || newline_token->GetNlCount() > 1)
@@ -4443,8 +4487,8 @@ static size_t calc_comment_next_col_diff(Chunk *pc)
 
       if (next->IsNotNullChunk())
       {
-         LOG_FMT(LCMTIND, "%s(%d): next->Text() is '%s', orig line is %zu, orig col is %zu\n",
-                 __func__, __LINE__, next->Text(), next->GetOrigLine(), next->GetOrigCol());
+         LOG_FMT(LCMTIND, "%s(%d): next->text is '%s', orig line is %zu, orig col is %zu\n",
+                 __func__, __LINE__, next->GetLogText(), next->GetOrigLine(), next->GetOrigCol());
       }
    } while (next->IsComment());
 
@@ -4452,8 +4496,8 @@ static size_t calc_comment_next_col_diff(Chunk *pc)
    {
       return(5000);     // FIXME: Max thresh magic number 5000
    }
-   LOG_FMT(LCMTIND, "%s(%d): next->Text() is '%s'\n",
-           __func__, __LINE__, next->Text());
+   LOG_FMT(LCMTIND, "%s(%d): next->text is '%s'\n",
+           __func__, __LINE__, next->GetLogText());
    // here next is the first non comment, non newline token
    return(next->GetOrigCol() > pc->GetOrigCol()
           ? next->GetOrigCol() - pc->GetOrigCol()
@@ -4466,9 +4510,21 @@ static void indent_comment(Chunk *pc, size_t col)
    LOG_FUNC_ENTRY();
    char copy[1000];
 
-   LOG_FMT(LCMTIND, "%s(%d): pc->Text() is '%s', orig line %zu, orig col %zu, level %zu\n",
+   LOG_FMT(LCMTIND, "%s(%d): text is '%s', orig line %zu, orig col %zu, level %zu\n",
            __func__, __LINE__, pc->ElidedText(copy), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
 
+   // indent a Doxygen 'after member' continuation at the brace level
+   log_rule_B("align_right_cmt_doxygen_cont");
+
+   if (  options::align_right_cmt_doxygen_cont() == 2
+      && is_right_comment_cont(pc))
+   {
+      LOG_FMT(LCMTIND, "%s(%d): rule 0 - Doxygen continuation at the brace level, col %zu\n",
+              __func__, __LINE__, col);
+      pc->SetFlagBits(PCF_RIGHT_COMMENT_CONT);
+      reindent_line(pc, col);
+      return;
+   }
    // force column 1 comment to column 1 if not changing them
    log_rule_B("indent_col1_comment");
 
@@ -4480,22 +4536,22 @@ static void indent_comment(Chunk *pc, size_t col)
       reindent_line(pc, 1);
       return;
    }
-   Chunk *nl = pc->GetPrev();
+   Chunk const *nl = pc->GetPrev();
 
    if (nl->IsNotNullChunk())
    {
-      LOG_FMT(LCMTIND, "%s(%d): nl->Text() is '%s', orig line %zu, orig col %zu, level %zu\n",
-              __func__, __LINE__, nl->Text(), nl->GetOrigLine(), nl->GetOrigCol(), nl->GetLevel());
+      LOG_FMT(LCMTIND, "%s(%d): nl->text is '%s', orig line %zu, orig col %zu, level %zu\n",
+              __func__, __LINE__, nl->GetLogText(), nl->GetOrigLine(), nl->GetOrigCol(), nl->GetLevel());
    }
 
    if (pc->GetOrigCol() > 1)
    {
-      Chunk *prev = nl->GetPrev();
+      Chunk const *prev = nl->GetPrev();
 
       if (prev->IsNotNullChunk())
       {
-         LOG_FMT(LCMTIND, "%s(%d): prev->Text() is '%s', orig line %zu, orig col %zu, level %zu\n",
-                 __func__, __LINE__, prev->Text(), prev->GetOrigLine(), prev->GetOrigCol(), prev->GetLevel());
+         LOG_FMT(LCMTIND, "%s(%d): prev->text is '%s', orig line %zu, orig col %zu, level %zu\n",
+                 __func__, __LINE__, prev->GetLogText(), prev->GetOrigLine(), prev->GetOrigCol(), prev->GetLevel());
          log_pcf_flags(LCMTIND, prev->GetFlags());
       }
 
@@ -4514,10 +4570,10 @@ static void indent_comment(Chunk *pc, size_t col)
           */
          if (prev_col_diff <= options::indent_comment_align_thresh())
          {
-            LOG_FMT(LCMTIND, "%s(%d): prev->Text() is '%s', Doxygen_comment(prev) is %s\n",
-                    __func__, __LINE__, prev->Text(), prev->IsDoxygenComment() ? "TRUE" : "FALSE");
-            LOG_FMT(LCMTIND, "%s(%d): pc->Text() is '%s', Doxygen_comment(pc) is %s\n",
-                    __func__, __LINE__, pc->Text(), pc->IsDoxygenComment() ? "TRUE" : "FALSE");
+            LOG_FMT(LCMTIND, "%s(%d): prev->text is '%s', Doxygen_comment(prev) is %s\n",
+                    __func__, __LINE__, prev->GetLogText(), prev->IsDoxygenComment() ? "TRUE" : "FALSE");
+            LOG_FMT(LCMTIND, "%s(%d): text is '%s', Doxygen_comment(pc) is %s\n",
+                    __func__, __LINE__, pc->GetLogText(), pc->IsDoxygenComment() ? "TRUE" : "FALSE");
 
             if (prev->IsDoxygenComment() == pc->IsDoxygenComment())
             {
@@ -4584,10 +4640,10 @@ void indent_preproc()
 
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
    {
-      LOG_FMT(LPPIS, "%s(%d): orig line is %zu, orig col is %zu, pc->Type is %s, pc->Text() is '%s'\n",
-              __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->Text());
+      LOG_FMT(LPPIS, "%s(%d): orig line is %zu, orig col is %zu, pc->Type is %s, text is '%s'\n",
+              __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->GetLogText());
 
-      if (pc->IsNot(CT_PREPROC))
+      if (pc->IsNot(E_Token::CT_PREPROC))
       {
          continue;
       }
@@ -4621,30 +4677,30 @@ void indent_preproc()
          {
             log_rule_B("pp_space_after ADD");
             const size_t mult = options::pp_space_count();
-            reindent_line(next, pc->GetColumn() + pc->Len() + (pp_level * mult));
+            reindent_line(next, pc->GetColumnEnd() + (pp_level * mult));
          }
          else if (options::pp_space_after() & IARF_REMOVE)
          {
             log_rule_B("pp_space_after REMOVE");
-            reindent_line(next, pc->GetColumn() + pc->Len());
+            reindent_line(next, pc->GetColumnEnd());
          }
       }
       // Mark as already handled if not region stuff or in column 1
       log_rule_B("pp_indent_at_level");
 
-      bool at_file_level = pc->GetBraceLevel() <= ((pc->GetParentType() == CT_PP_DEFINE) ? 1 : 0);
+      bool at_file_level = pc->GetBraceLevel() <= ((pc->GetParentType() == E_Token::CT_PP_DEFINE) ? 1 : 0);
 
       if (  (  (  at_file_level
                && !options::pp_indent_at_level0())
             || (  !at_file_level
                && !options::pp_indent_at_level()))
-         && pc->GetParentType() != CT_PP_REGION
-         && pc->GetParentType() != CT_PP_ENDREGION)
+         && pc->GetParentType() != E_Token::CT_PP_REGION
+         && pc->GetParentType() != E_Token::CT_PP_ENDREGION)
       {
          log_rule_B("pp_define_at_level");
 
          if (  !options::pp_define_at_level()
-            || pc->GetParentType() != CT_PP_DEFINE)
+            || pc->GetParentType() != E_Token::CT_PP_DEFINE)
          {
             pc->SetFlagBits(PCF_DONT_INDENT);
          }

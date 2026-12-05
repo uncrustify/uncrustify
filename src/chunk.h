@@ -17,6 +17,7 @@
 #include "char_table.h"
 #include "language_names.h"
 #include "language_tools.h"
+#include "uncrustify.h"
 
 
 static constexpr int ANY_LEVEL = -1;
@@ -31,7 +32,7 @@ static constexpr int ANY_LEVEL = -1;
  *  - If not in a preprocessor, skip over any encountered preprocessor stuff
  *  - If in a preprocessor, fail to leave (return Chunk::NullChunkPtr)
  */
-enum class E_Scope : unsigned int
+enum class E_Scope : size_t
 {
    ALL,      //! search in all kind of chunks
    PREPROC,  //! search only in preprocessor chunks
@@ -41,7 +42,7 @@ enum class E_Scope : unsigned int
 /**
  * Specifies which direction or location an operation shall be performed.
  */
-enum class E_Direction : unsigned int
+enum class E_Direction : size_t
 {
    FORWARD,
    BACKWARD
@@ -57,7 +58,7 @@ class Chunk
 
 public:
    //! constructors
-   Chunk(bool null_c = false);                    // default
+   explicit Chunk(bool null_c = false);           // default
    Chunk(const Chunk &o);                         // !!! partial copy: chunk is not linked to others
 
    Chunk &operator=(const Chunk &o);              // !!! partial copy: chunk is not linked to others
@@ -80,6 +81,7 @@ public:
    /**
     * @brief Sets the chunk type
     * @param token the type to set
+    * @note: for E_Token::CT_NEWLINE and E_Token::CT_NL_CONT tokens, it also sets the chunk text
     */
    void SetType(const E_Token token);
 
@@ -126,39 +128,39 @@ public:
    IndentationData &IndentData();
 
    /**
-    * @brief Returns the text data of the chunk as a const reference
+    * @brief Returns the text of the chunk as a const reference
     */
-   const UncText &GetStr() const;
+   const UncText &GetText() const;
 
    /**
-    * @brief Returns the text data of the chunk as a modifiable reference
+    * @brief Returns the text of the chunk as a modifiable reference
     */
-   UncText &Str();
+   UncText &Text();
 
    /**
-    * @brief returns the number of characters in the chunk text	string
+    * @brief returns the number of characters in the chunk text string
     */
    size_t Len() const;
 
    /**
     * @brief returns the content of the chunk text as C string
     */
-   const char *Text() const;
+   const char *GetLogText() const;
 
    /**
-    * Returns a filled up (if necessary) copy of the first chars of the Text() string
+    * Returns a filled up (if necessary) copy of the first chars of the text string
     */
    const char *ElidedText(char *for_the_copy) const;
 
    /**
     * @brief Returns the tracking data of the chunk as a const reference
     */
-   const TrackList *GetTrackingData() const;
+   const TrackList_SP *GetTrackingData_SP() const;
 
    /**
     * @brief Returns the tracking data of the chunk as a modifiable reference
     */
-   TrackList * &TrackingData();
+   TrackList_SP * &TrackingData_SP();
 
    /**
     * @brief Returns the type of the parent chunk
@@ -252,6 +254,11 @@ public:
    size_t GetColumn() const;
 
    /**
+    * @brief Returns the end column of the chunk
+    */
+   size_t GetColumnEnd() const;
+
+   /**
     * @brief Sets the column of the chunk
     * @param col the column of the chunk
     */
@@ -269,7 +276,7 @@ public:
    void SetColumnIndent(size_t col);
 
    /**
-    * @brief Returns the number of newlines in a CT_NEWLINE chunk
+    * @brief Returns the number of newlines in a E_Token::CT_NEWLINE chunk
     */
    size_t GetNlCount() const;
 
@@ -283,7 +290,7 @@ public:
    size_t GetNlCountFiltered(LineSkipConfig &skip) const;
 
    /**
-    * @brief Sets the number of newlines in a CT_NEWLINE chunk
+    * @brief Sets the number of newlines in a E_Token::CT_NEWLINE chunk
     * @param cnt the number of newlines
     */
    void SetNlCount(size_t cnt);
@@ -784,6 +791,12 @@ public:
    bool IsDoxygenComment() const;
 
    /**
+    * @brief checks whether the chunk is a Doxygen 'after member' comment
+    * @return true if the chunk is a Doxygen 'after member' comment
+    */
+   bool IsDoxygenAfterMemberComment() const;
+
+   /**
     * @brief checks whether the chunk is a square bracket
     * @return true if the chunk is a square bracket
     */
@@ -1003,7 +1016,7 @@ public:
     * @brief swaps the two lines that are started by the current chunk and the other chunk
     * @param other the other chunk
     */
-   void SwapLines(Chunk *other);
+   void SwapLines(Chunk const *other);
 
    //!
    /**
@@ -1056,16 +1069,18 @@ protected:
 
 
    // --------- Data members
-   E_Token         m_type;                  //! type of the chunk itself
-   E_Token         m_parentType;            //! type of the parent chunk usually CT_NONE
-   size_t          m_origLine;              //! line number of chunk in input file
-   size_t          m_origCol;               //! column where chunk started in the input file, is always > 0
-   size_t          m_origColEnd;            //! column where chunk ended in the input file, is always > 1
-   size_t          m_origPrevSp;            //! whitespace before this token
-   size_t          m_column;                //! column of the chunk
-   size_t          m_columnIndent;          //! if 1st chunk on a line, set to the 'indent' column, which may
+   E_Token m_type;                          //! type of the chunk itself
+   E_Token m_parentType;                    //! type of the parent chunk usually E_Token::CT_NONE
+   size_t  m_origLine;                      //! line number of chunk in input file
+   size_t  m_origCol;                       //! column where chunk started in the input file, is always > 0
+   size_t  m_origColEnd;                    //! column where chunk ended in the input file, is always > 1
+   size_t  m_origPrevSp;                    //! whitespace before this token
+   size_t  m_column;                        //! column of the chunk
+   size_t  m_columnIndent;                  //! if 1st chunk on a line, set to the 'indent' column, which may
                                             //! be less than the real column used to indent with tabs
-   size_t          m_nlCount;               //! number of newlines in CT_NEWLINE
+   size_t  m_nlCount;                       //! number of newlines in E_Token::CT_NEWLINE
+                                            //! the member is only usable by a token with a type E_Token::CT_NEWLINE
+                                            //! or E_Token::CT_WHITESPACE
    size_t          m_nlColumn;              //! column of the subsequent newline entries(all of them should have the same column)
    size_t          m_level;                 //! nest level in {, (, or [. Only to help vim command }
    size_t          m_braceLevel;            //! nest level in braces only
@@ -1080,8 +1095,8 @@ protected:
    Chunk           *m_prev;                 //! pointer to previous chunk in list
    Chunk           *m_parent;               //! pointer to parent chunk (not always set)
 
-   UncText         m_str;                   //! the token text
-   TrackList       *m_trackingList;         //! for debugging purpose only
+   UncText         m_text;                  //! the token text
+   TrackList_SP    *m_trackingList_SP;      //! for debugging purpose only, for Space option(s)
 
 
 private:
@@ -1120,13 +1135,13 @@ inline Chunk &Chunk::operator=(const Chunk &o)
 
 inline size_t Chunk::Len() const
 {
-   return(m_str.size());
+   return(m_text.size());
 }
 
 
-inline const char *Chunk::Text() const
+inline const char *Chunk::GetLogText() const
 {
-   return(m_str.c_str());
+   return(m_text.GetLogText());
 }
 
 
@@ -1169,27 +1184,27 @@ inline IndentationData &Chunk::IndentData()
 }
 
 
-inline const UncText &Chunk::GetStr() const
+inline const UncText &Chunk::GetText() const
 {
-   return(m_str);
+   return(m_text);
 }
 
 
-inline UncText &Chunk::Str()
+inline UncText &Chunk::Text()
 {
-   return(m_str);
+   return(m_text);
 }
 
 
-inline const TrackList *Chunk::GetTrackingData() const
+inline const TrackList_SP *Chunk::GetTrackingData_SP() const
 {
-   return(m_trackingList);
+   return(m_trackingList_SP);
 }
 
 
-inline TrackList * &Chunk::TrackingData()
+inline TrackList_SP * &Chunk::TrackingData_SP()
 {
-   return(m_trackingList);
+   return(m_trackingList_SP);
 }
 
 
@@ -1209,7 +1224,7 @@ inline E_Token Chunk::GetTypeOfParent() const
 {
    if (GetParent()->IsNullChunk())
    {
-      return(CT_PARENT_NOT_SET);
+      return(E_Token::CT_PARENT_NOT_SET);
    }
    return(GetParent()->GetType());
 }
@@ -1259,6 +1274,22 @@ inline size_t Chunk::GetOrigLine() const
 
 inline void Chunk::SetOrigLine(size_t line)
 {
+#ifdef DEBUG
+   if (line == 0)
+   {
+      fprintf(stderr, "%s(%d): the input is %zu\n", __func__, __LINE__, line);
+      log_flush(true);
+      exit(EX_SOFTWARE);
+   }
+
+   if (line > uncrustify::limits::TOO_BIG_VALUE)
+   {
+      fprintf(stderr, "%s(%d): the input parameter is too big %zu\n",
+              __func__, __LINE__, line);
+      log_flush(true);
+      exit(EX_SOFTWARE);
+   }
+#endif
    m_origLine = line;
 }
 
@@ -1332,6 +1363,12 @@ inline size_t Chunk::GetColumn() const
 }
 
 
+inline size_t Chunk::GetColumnEnd() const
+{
+   return(m_column + Len());
+}
+
+
 inline void Chunk::SetColumn(size_t col)
 {
 #ifdef DEBUG
@@ -1385,7 +1422,31 @@ inline void Chunk::SetNlCount(size_t cnt)
       exit(EX_SOFTWARE);
    }
 #endif
+
+#ifdef DEBUG
+   E_Token tok = this->GetType();
+
+   if (  tok == E_Token::CT_NEWLINE
+      || tok == E_Token::CT_NL_CONT
+      || tok == E_Token::CT_COMMENT_MULTI
+      || tok == E_Token::CT_COMMENT_CPP
+      || tok == E_Token::CT_STRING_MULTI)
+   {
+      // it is allowed to set the value of m_nlCount for those token
+      m_nlCount = cnt;
+   }
+   else
+   {
+      // Issue #4550
+      // see also <uncrustify/documentation>/Chunk_NlCount.txt
+      fprintf(stderr, "%s(%d): it is not allowed to set the value of m_nlCount for this token CT_%s\n",
+              __func__, __LINE__, get_token_name(tok));
+      log_flush(true);
+      exit(EX_SOFTWARE);
+   }
+#else /* DEBUG */
    m_nlCount = cnt;
+#endif /* DEBUG */
 }
 
 
@@ -1652,16 +1713,16 @@ inline bool Chunk::IsNot(E_Token token) const
 
 inline bool Chunk::IsNewline() const
 {
-   return(  Is(CT_NEWLINE)
-         || Is(CT_NL_CONT));
+   return(  Is(E_Token::CT_NEWLINE)
+         || Is(E_Token::CT_NL_CONT));
 }
 
 
 inline bool Chunk::IsComment() const
 {
-   return(  Is(CT_COMMENT)
-         || Is(CT_COMMENT_MULTI)
-         || Is(CT_COMMENT_CPP));
+   return(  Is(E_Token::CT_COMMENT)
+         || Is(E_Token::CT_COMMENT_MULTI)
+         || Is(E_Token::CT_COMMENT_CPP));
 }
 
 
@@ -1714,51 +1775,51 @@ inline bool Chunk::IsCommentNewlineOrIgnored() const
 {
    return(  IsComment()
          || IsNewline()
-         || Is(CT_IGNORED));
+         || Is(E_Token::CT_IGNORED));
 }
 
 
 inline bool Chunk::IsSingleLineComment() const
 {
-   return(  Is(CT_COMMENT)
-         || Is(CT_COMMENT_CPP));
+   return(  Is(E_Token::CT_COMMENT)
+         || Is(E_Token::CT_COMMENT_CPP));
 }
 
 
 inline bool Chunk::IsSquareBracket() const
 {
-   return(  Is(CT_SQUARE_OPEN)
-         || Is(CT_TSQUARE)
-         || Is(CT_SQUARE_CLOSE));
+   return(  Is(E_Token::CT_SQUARE_OPEN)
+         || Is(E_Token::CT_TSQUARE)
+         || Is(E_Token::CT_SQUARE_CLOSE));
 }
 
 
 inline bool Chunk::IsVBrace() const
 {
-   return(  Is(CT_VBRACE_OPEN)
-         || Is(CT_VBRACE_CLOSE));
+   return(  Is(E_Token::CT_VBRACE_OPEN)
+         || Is(E_Token::CT_VBRACE_CLOSE));
 }
 
 
 inline bool Chunk::IsStar() const
 {
    return(  Len() == 1
-         && m_str[0] == '*'
-         && IsNot(CT_OPERATOR_VAL));
+         && m_text[0] == '*'
+         && IsNot(E_Token::CT_OPERATOR_VAL));
 }
 
 
 inline bool Chunk::IsSemicolon() const
 {
-   return(  Is(CT_SEMICOLON)
-         || Is(CT_VSEMICOLON));
+   return(  Is(E_Token::CT_SEMICOLON)
+         || Is(E_Token::CT_VSEMICOLON));
 }
 
 
 inline bool Chunk::IsWord() const
 {
    return(  Len() >= 1
-         && CharTable::IsKw1(m_str[0]));
+         && CharTable::IsKw1(m_text[0]));
 }
 
 
@@ -1767,7 +1828,7 @@ inline bool Chunk::IsNullable() const
    return(  (  language_is_set(lang_flag_e::LANG_CS)
             || language_is_set(lang_flag_e::LANG_VALA))
          && Len() == 1
-         && m_str[0] == '?');
+         && m_text[0] == '?');
 }
 
 
@@ -1775,8 +1836,8 @@ inline bool Chunk::IsMsRef() const
 {
    return(  language_is_set(lang_flag_e::LANG_CPP)
          && Len() == 1
-         && m_str[0] == '^'
-         && IsNot(CT_OPERATOR_VAL));
+         && m_text[0] == '^'
+         && IsNot(E_Token::CT_OPERATOR_VAL));
 }
 
 
@@ -1792,45 +1853,45 @@ inline bool Chunk::IsPointerOperator() const
 inline bool Chunk::IsPointerOrReference() const
 {
    return(  IsPointerOperator()
-         || Is(CT_BYREF));
+         || Is(E_Token::CT_BYREF));
 }
 
 
 inline bool Chunk::IsBraceOpen() const
 {
-   return(  Is(CT_BRACE_OPEN)
-         || Is(CT_VBRACE_OPEN));
+   return(  Is(E_Token::CT_BRACE_OPEN)
+         || Is(E_Token::CT_VBRACE_OPEN));
 }
 
 
 inline bool Chunk::IsBraceClose() const
 {
-   return(  Is(CT_BRACE_CLOSE)
-         || Is(CT_VBRACE_CLOSE));
+   return(  Is(E_Token::CT_BRACE_CLOSE)
+         || Is(E_Token::CT_VBRACE_CLOSE));
 }
 
 
 inline bool Chunk::IsParenOpen() const
 {
-   return(  Is(CT_PAREN_OPEN)
-         || Is(CT_FPAREN_OPEN)
-         || Is(CT_LPAREN_OPEN)
-         || Is(CT_PPAREN_OPEN)
-         || Is(CT_RPAREN_OPEN)
-         || Is(CT_SPAREN_OPEN)
-         || Is(CT_TPAREN_OPEN));
+   return(  Is(E_Token::CT_PAREN_OPEN)
+         || Is(E_Token::CT_FPAREN_OPEN)
+         || Is(E_Token::CT_LPAREN_OPEN)
+         || Is(E_Token::CT_PPAREN_OPEN)
+         || Is(E_Token::CT_RPAREN_OPEN)
+         || Is(E_Token::CT_SPAREN_OPEN)
+         || Is(E_Token::CT_TPAREN_OPEN));
 }
 
 
 inline bool Chunk::IsParenClose() const
 {
-   return(  Is(CT_PAREN_CLOSE)
-         || Is(CT_FPAREN_CLOSE)
-         || Is(CT_LPAREN_CLOSE)
-         || Is(CT_PPAREN_CLOSE)
-         || Is(CT_RPAREN_CLOSE)
-         || Is(CT_SPAREN_CLOSE)
-         || Is(CT_TPAREN_CLOSE));
+   return(  Is(E_Token::CT_PAREN_CLOSE)
+         || Is(E_Token::CT_FPAREN_CLOSE)
+         || Is(E_Token::CT_LPAREN_CLOSE)
+         || Is(E_Token::CT_PPAREN_CLOSE)
+         || Is(E_Token::CT_RPAREN_CLOSE)
+         || Is(E_Token::CT_SPAREN_CLOSE)
+         || Is(E_Token::CT_TPAREN_CLOSE));
 }
 
 
@@ -1846,7 +1907,7 @@ inline bool Chunk::SafeToDeleteNl() const
 {
    const Chunk *tmp = GetPrev();
 
-   if (tmp->Is(CT_COMMENT_CPP))
+   if (tmp->Is(E_Token::CT_COMMENT_CPP))
    {
       return(false);
    }
@@ -1856,22 +1917,22 @@ inline bool Chunk::SafeToDeleteNl() const
 
 inline bool Chunk::IsEnum() const
 {
-   return(  Is(CT_ENUM)
-         || Is(CT_ENUM_CLASS));
+   return(  Is(E_Token::CT_ENUM)
+         || Is(E_Token::CT_ENUM_CLASS));
 }
 
 
 inline bool Chunk::IsClassOrStruct() const
 {
-   return(  Is(CT_CLASS)
-         || Is(CT_STRUCT));
+   return(  Is(E_Token::CT_CLASS)
+         || Is(E_Token::CT_STRUCT));
 }
 
 
 inline bool Chunk::IsClassStructOrUnion() const
 {
    return(  IsClassOrStruct()
-         || Is(CT_UNION));
+         || Is(E_Token::CT_UNION));
 }
 
 
@@ -1892,10 +1953,6 @@ inline Chunk *Chunk::CopyAndAddBefore(Chunk *ref) const
 {
    return(CopyAndAdd(ref, E_Direction::BACKWARD));
 }
-
-
-// shift all the tokens in this line to the right  Issue #3236
-void shift_the_rest_of_the_line(Chunk *first);
 
 
 #endif /* CHUNK_LIST_H_INCLUDED */

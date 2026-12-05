@@ -178,6 +178,7 @@
 00408  c/star-style-1.cfg                               c/star-style.c
 00409  c/star-style-2.cfg                               c/star-style.c
 
+00410  c/align_typedef_gap-3_span-5.cfg                 c/align-typedef-multiline.c
 00411  c/align_typedef_gap-3_span-5.cfg                 c/align-typedef.c
 00412  c/align_typedef_gap-3_span-5.cfg                 c/align-typedef.c
 00413  c/align_typedef_func-1.cfg                       c/align-typedef.c
@@ -577,6 +578,7 @@
 10112  c/mod_int-remove-right.cfg                       c/int-types.c
 10113  c/mod_int-remove-all.cfg                         c/int-types.c
 10114  c/Issue_3989.cfg                                 c/Issue_3989.c
+10115  c/pp_indent_in_guard-f.cfg                       c/include-guard.h
 
 10120  c/sp_after_sparen-i.cfg                          c/sp_after_sparen.c
 10121  c/sp_after_sparen-a.cfg                          c/sp_after_sparen.c
@@ -590,87 +592,257 @@
 10129  c/indent_single_newlines_indent_2.cfg            c/indent_single_newlines.c
 
 # align_var_struct_span_num_* tests
-10130  c/align_var_struct_span_num_empty_lines-1.cfg      c/align_var_struct_span_num_empty_lines.c
-10131  c/align_var_struct_span_num_empty_lines-2.cfg      c/align_var_struct_span_num_empty_lines.c
-10132  c/align_var_struct_span_num_empty_lines-3.cfg      c/align_var_struct_span_num_empty_lines.c
-10133  c/align_var_struct_span_num_cmt_lines-1.cfg        c/align_var_struct_span_num_cmt_lines.c
-10134  c/align_var_struct_span_num_cmt_lines-2.cfg        c/align_var_struct_span_num_cmt_lines.c
-10135  c/align_var_struct_span_num_cmt_lines-3.cfg        c/align_var_struct_span_num_cmt_lines.c
-10136  c/align_var_struct_span_num_pp_lines-1.cfg         c/align_var_struct_span_num_pp_lines.c
-10137  c/align_var_struct_span_num_pp_lines-2.cfg         c/align_var_struct_span_num_pp_lines.c
-10138  c/align_var_struct_span_num_pp_lines-3.cfg         c/align_var_struct_span_num_pp_lines.c
-10139  c/align_var_struct_span_num_mixed-1.cfg            c/align_var_struct_span_num_mixed.c
-10140  c/align_var_struct_span_num_mixed-2.cfg            c/align_var_struct_span_num_mixed.c
-10141  c/align_var_struct_span_num_mixed-3.cfg            c/align_var_struct_span_num_mixed.c
-10142  c/align_var_struct_span_num_mixed-4.cfg            c/align_var_struct_span_num_mixed.c
-10143  c/align_var_struct_span_num_mixed-5.cfg            c/align_var_struct_span_num_mixed.c
+10130  c/align_var_struct_span_num_empty_lines-1.cfg    c/align_var_struct_span_num_empty_lines.c
+10131  c/align_var_struct_span_num_empty_lines-2.cfg    c/align_var_struct_span_num_empty_lines.c
+10132  c/align_var_struct_span_num_empty_lines-3.cfg    c/align_var_struct_span_num_empty_lines.c
+10133  c/align_var_struct_span_num_cmt_lines-1.cfg      c/align_var_struct_span_num_cmt_lines.c
+10134  c/align_var_struct_span_num_cmt_lines-2.cfg      c/align_var_struct_span_num_cmt_lines.c
+10135  c/align_var_struct_span_num_cmt_lines-3.cfg      c/align_var_struct_span_num_cmt_lines.c
+10136  c/align_var_struct_span_num_pp_lines-1.cfg       c/align_var_struct_span_num_pp_lines.c
+10137  c/align_var_struct_span_num_pp_lines-2.cfg       c/align_var_struct_span_num_pp_lines.c
+10138  c/align_var_struct_span_num_pp_lines-3.cfg       c/align_var_struct_span_num_pp_lines.c
+10139  c/align_var_struct_span_num_mixed-1.cfg          c/align_var_struct_span_num_mixed.c
+10140  c/align_var_struct_span_num_mixed-2.cfg          c/align_var_struct_span_num_mixed.c
+10141  c/align_var_struct_span_num_mixed-3.cfg          c/align_var_struct_span_num_mixed.c
+10142  c/align_var_struct_span_num_mixed-4.cfg          c/align_var_struct_span_num_mixed.c
+10143  c/align_var_struct_span_num_mixed-5.cfg          c/align_var_struct_span_num_mixed.c
 
 # align_var_def_span_num_* tests
-10144  c/align_var_def_span_num_empty_lines-1.cfg         c/align_var_def_span_num_empty_lines.c
-10145  c/align_var_def_span_num_empty_lines-2.cfg         c/align_var_def_span_num_empty_lines.c
-10146  c/align_var_def_span_num_empty_lines-3.cfg         c/align_var_def_span_num_empty_lines.c
-10147  c/align_var_def_span_num_cmt_lines-1.cfg           c/align_var_def_span_num_cmt_lines.c
-10148  c/align_var_def_span_num_cmt_lines-2.cfg           c/align_var_def_span_num_cmt_lines.c
-10149  c/align_var_def_span_num_cmt_lines-3.cfg           c/align_var_def_span_num_cmt_lines.c
-10150  c/align_var_def_span_num_pp_lines-1.cfg            c/align_var_def_span_num_pp_lines.c
-10151  c/align_var_def_span_num_pp_lines-2.cfg            c/align_var_def_span_num_pp_lines.c
-10152  c/align_var_def_span_num_pp_lines-3.cfg            c/align_var_def_span_num_pp_lines.c
-10153  c/align_var_def_span_num_mixed-1.cfg               c/align_var_def_span_num_mixed.c
-10154  c/align_var_def_span_num_mixed-2.cfg               c/align_var_def_span_num_mixed.c
-10155  c/align_var_def_span_num_mixed-3.cfg               c/align_var_def_span_num_mixed.c
-10156  c/align_var_def_span_num_mixed-4.cfg               c/align_var_def_span_num_mixed.c
-10157  c/align_var_def_span_num_mixed-5.cfg               c/align_var_def_span_num_mixed.c
+10144  common/align_var_def_span_num_empty_lines-1.cfg  c/align_var_def_span_num_empty_lines.c
+10145  common/align_var_def_span_num_empty_lines-2.cfg  c/align_var_def_span_num_empty_lines.c
+10146  common/align_var_def_span_num_empty_lines-3.cfg  c/align_var_def_span_num_empty_lines.c
+10147  common/align_var_def_span_num_cmt_lines-1.cfg    c/align_var_def_span_num_cmt_lines.c
+10148  common/align_var_def_span_num_cmt_lines-2.cfg    c/align_var_def_span_num_cmt_lines.c
+10149  common/align_var_def_span_num_cmt_lines-3.cfg    c/align_var_def_span_num_cmt_lines.c
+10150  common/align_var_def_span_num_pp_lines-1.cfg     c/align_var_def_span_num_pp_lines.c
+10151  common/align_var_def_span_num_pp_lines-2.cfg     c/align_var_def_span_num_pp_lines.c
+10152  common/align_var_def_span_num_pp_lines-3.cfg     c/align_var_def_span_num_pp_lines.c
+10153  common/align_var_def_span_num_mixed-1.cfg        c/align_var_def_span_num_mixed.c
+10154  common/align_var_def_span_num_mixed-2.cfg        c/align_var_def_span_num_mixed.c
+10155  common/align_var_def_span_num_mixed-3.cfg        c/align_var_def_span_num_mixed.c
+10156  common/align_var_def_span_num_mixed-4.cfg        c/align_var_def_span_num_mixed.c
+10157  common/align_var_def_span_num_mixed-5.cfg        c/align_var_def_span_num_mixed.c
 
 # align_func_proto_span_num_* tests - Empty lines
-10158  c/align_func_proto_span_num_empty_lines-1.cfg         c/align_func_proto_span_num_empty_lines.c
-10159  c/align_func_proto_span_num_empty_lines-2.cfg         c/align_func_proto_span_num_empty_lines.c
-10160  c/align_func_proto_span_num_empty_lines-3.cfg         c/align_func_proto_span_num_empty_lines.c
+10158  c/align_func_proto_span_num_empty_lines-1.cfg    c/align_func_proto_span_num_empty_lines.c
+10159  common/align_func_proto_span_num_empty_lines-2.cfg  c/align_func_proto_span_num_empty_lines.c
+10160  common/align_func_proto_span_num_empty_lines-3.cfg  c/align_func_proto_span_num_empty_lines.c
 
 # align_func_proto_span_num_* tests - Comment lines
-10161  c/align_func_proto_span_num_cmt_lines-1.cfg           c/align_func_proto_span_num_cmt_lines.c
-10162  c/align_func_proto_span_num_cmt_lines-2.cfg           c/align_func_proto_span_num_cmt_lines.c
-10163  c/align_func_proto_span_num_cmt_lines-3.cfg           c/align_func_proto_span_num_cmt_lines.c
+10161  common/align_func_proto_span_num_cmt_lines-1.cfg c/align_func_proto_span_num_cmt_lines.c
+10162  common/align_func_proto_span_num_cmt_lines-2.cfg c/align_func_proto_span_num_cmt_lines.c
+10163  common/align_func_proto_span_num_cmt_lines-3.cfg c/align_func_proto_span_num_cmt_lines.c
 
 # align_func_proto_span_num_* tests - Preprocessor lines
-10164  c/align_func_proto_span_num_pp_lines-1.cfg            c/align_func_proto_span_num_pp_lines.c
-10165  c/align_func_proto_span_num_pp_lines-2.cfg            c/align_func_proto_span_num_pp_lines.c
-10166  c/align_func_proto_span_num_pp_lines-3.cfg            c/align_func_proto_span_num_pp_lines.c
+10164  common/align_func_proto_span_num_pp_lines-1.cfg  c/align_func_proto_span_num_pp_lines.c
+10165  common/align_func_proto_span_num_pp_lines-2.cfg  c/align_func_proto_span_num_pp_lines.c
+10166  common/align_func_proto_span_num_pp_lines-3.cfg  c/align_func_proto_span_num_pp_lines.c
 
 # align_func_proto_span_num_* tests - Mixed configurations
-10167  c/align_func_proto_span_num_mixed-1.cfg               c/align_func_proto_span_num_mixed.c
-10168  c/align_func_proto_span_num_mixed-2.cfg               c/align_func_proto_span_num_mixed.c
-10169  c/align_func_proto_span_num_mixed-3.cfg               c/align_func_proto_span_num_mixed.c
-10170  c/align_func_proto_span_num_mixed-4.cfg               c/align_func_proto_span_num_mixed.c
-10171  c/align_func_proto_span_num_mixed-5.cfg               c/align_func_proto_span_num_mixed.c
+10167  c/align_func_proto_span_num_mixed-1.cfg          c/align_func_proto_span_num_mixed.c
+10168  c/align_func_proto_span_num_mixed-2.cfg          c/align_func_proto_span_num_mixed.c
+10169  common/align_func_proto_span_num_mixed-3.cfg     c/align_func_proto_span_num_mixed.c
+10170  c/align_func_proto_span_num_mixed-4.cfg          c/align_func_proto_span_num_mixed.c
+10171  c/align_func_proto_span_num_mixed-5.cfg          c/align_func_proto_span_num_mixed.c
 
 # Test span=0 does nothing even with num_*_lines != 0
-10172  c/align_func_proto_span_0_num_mixed.cfg               c/align_func_proto_span_num_mixed.c
+10172  c/align_func_proto_span_0_num_mixed.cfg          c/align_func_proto_span_num_mixed.c
 
 # align_assign_span_num_* tests - Empty lines
-10173  c/align_assign_span_num_empty_lines-1.cfg         c/align_assign_span_num_empty_lines.c
+10173  common/align_assign_span_num_empty_lines-1.cfg   c/align_assign_span_num_empty_lines.c
 
-# align_enum_equ_span_num_* tests - Empty lines  
-10174  c/align_enum_equ_span_num_empty_lines-1.cfg       c/align_enum_equ_span_num_empty_lines.c
+# align_enum_equ_span_num_* tests - Empty lines
+10174  common/align_enum_equ_span_num_empty_lines-1.cfg c/align_enum_equ_span_num_empty_lines.c
 
 # align_assign_span_num_* tests - Comment lines
-10175  c/align_assign_span_num_cmt_lines-1.cfg           c/align_assign_span_num_cmt_lines.c
-10176  c/align_assign_span_num_cmt_lines-2.cfg           c/align_assign_span_num_cmt_lines.c
-10177  c/align_assign_span_num_cmt_lines-3.cfg           c/align_assign_span_num_cmt_lines.c
+10175  common/align_assign_span_num_cmt_lines-1.cfg     c/align_assign_span_num_cmt_lines.c
+10176  common/align_assign_span_num_cmt_lines-2.cfg     c/align_assign_span_num_cmt_lines.c
+10177  common/align_assign_span_num_cmt_lines-3.cfg     c/align_assign_span_num_cmt_lines.c
 
 # align_assign_span_num_* tests - Preprocessor lines
-10178  c/align_assign_span_num_pp_lines-1.cfg            c/align_assign_span_num_pp_lines.c
-10179  c/align_assign_span_num_pp_lines-2.cfg            c/align_assign_span_num_pp_lines.c
-10180  c/align_assign_span_num_pp_lines-3.cfg            c/align_assign_span_num_pp_lines.c
+10178  common/align_assign_span_num_pp_lines-1.cfg      c/align_assign_span_num_pp_lines.c
+10179  common/align_assign_span_num_pp_lines-2.cfg      c/align_assign_span_num_pp_lines.c
+10180  common/align_assign_span_num_pp_lines-3.cfg      c/align_assign_span_num_pp_lines.c
 
 # align_enum_equ_span_num_* tests - Comment lines
-10181  c/align_enum_equ_span_num_cmt_lines-1.cfg         c/align_enum_equ_span_num_cmt_lines.c
-10182  c/align_enum_equ_span_num_cmt_lines-2.cfg         c/align_enum_equ_span_num_cmt_lines.c
-10183  c/align_enum_equ_span_num_cmt_lines-3.cfg         c/align_enum_equ_span_num_cmt_lines.c
+10181  common/align_enum_equ_span_num_cmt_lines-1.cfg   c/align_enum_equ_span_num_cmt_lines.c
+10182  common/align_enum_equ_span_num_cmt_lines-2.cfg   c/align_enum_equ_span_num_cmt_lines.c
+10183  common/align_enum_equ_span_num_cmt_lines-3.cfg   c/align_enum_equ_span_num_cmt_lines.c
 
 # align_enum_equ_span_num_* tests - Preprocessor lines
-10184  c/align_enum_equ_span_num_pp_lines-1.cfg          c/align_enum_equ_span_num_pp_lines.c
-10185  c/align_enum_equ_span_num_pp_lines-2.cfg          c/align_enum_equ_span_num_pp_lines.c
-10186  c/align_enum_equ_span_num_pp_lines-3.cfg          c/align_enum_equ_span_num_pp_lines.c
+10184  common/align_enum_equ_span_num_pp_lines-1.cfg    c/align_enum_equ_span_num_pp_lines.c
+10185  common/align_enum_equ_span_num_pp_lines-2.cfg    c/align_enum_equ_span_num_pp_lines.c
+10186  common/align_enum_equ_span_num_pp_lines-3.cfg    c/align_enum_equ_span_num_pp_lines.c
 
 # Issue #4545 - Consistent spacing after cast in typedef struct vs bare struct
 10187  common/empty.cfg                                   c/Issue_4545.c
+
+# trailing comment of a re-indented line
+10188  common/empty.cfg                                 c/reindent_trailing_cmt.c
+10189  common/reindent_trailing_cmt-1.cfg               c/reindent_trailing_cmt.c
+10190  common/reindent_trailing_cmt-2.cfg               c/reindent_trailing_cmt.c
+10191  common/reindent_trailing_cmt-3.cfg               c/reindent_trailing_cmt.c
+10192  common/reindent_trailing_cmt-4.cfg               c/reindent_trailing_cmt_sp.c
+10193  common/reindent_trailing_cmt-5.cfg               c/reindent_trailing_cmt_sp.c
+10194  common/reindent_trailing_cmt-6.cfg               c/reindent_trailing_cmt_sp.c
+10195  common/reindent_trailing_cmt-7.cfg               c/reindent_trailing_cmt.c
+
+# align_func_params_span_num_* tests - Empty lines
+10200  common/align_func_params_span_num_empty_lines-1.cfg  c/align_func_params_span_num_empty_lines.c
+10201  common/align_func_params_span_num_empty_lines-2.cfg  c/align_func_params_span_num_empty_lines.c
+10202  common/align_func_params_span_num_empty_lines-3.cfg  c/align_func_params_span_num_empty_lines.c
+
+# align_func_params_span_num_* tests - Comment lines
+10203  common/align_func_params_span_num_cmt_lines-1.cfg  c/align_func_params_span_num_cmt_lines.c
+10204  common/align_func_params_span_num_cmt_lines-2.cfg  c/align_func_params_span_num_cmt_lines.c
+10205  common/align_func_params_span_num_cmt_lines-3.cfg  c/align_func_params_span_num_cmt_lines.c
+
+# align_func_params_span_num_* tests - Preprocessor lines
+10206  common/align_func_params_span_num_pp_lines-1.cfg c/align_func_params_span_num_pp_lines.c
+10207  common/align_func_params_span_num_pp_lines-2.cfg c/align_func_params_span_num_pp_lines.c
+10208  common/align_func_params_span_num_pp_lines-3.cfg c/align_func_params_span_num_pp_lines.c
+
+# align_typedef_span_num_* tests - Empty lines
+10209  common/align_typedef_span_num_empty_lines-1.cfg  c/align_typedef_span_num_empty_lines.c
+10210  common/align_typedef_span_num_empty_lines-2.cfg  c/align_typedef_span_num_empty_lines.c
+10211  common/align_typedef_span_num_empty_lines-3.cfg  c/align_typedef_span_num_empty_lines.c
+
+# align_typedef_span_num_* tests - Comment lines
+10212  common/align_typedef_span_num_cmt_lines-1.cfg    c/align_typedef_span_num_cmt_lines.c
+10213  common/align_typedef_span_num_cmt_lines-2.cfg    c/align_typedef_span_num_cmt_lines.c
+10214  common/align_typedef_span_num_cmt_lines-3.cfg    c/align_typedef_span_num_cmt_lines.c
+
+# align_typedef_span_num_* tests - Preprocessor lines
+10215  common/align_typedef_span_num_pp_lines-1.cfg     c/align_typedef_span_num_pp_lines.c
+10216  common/align_typedef_span_num_pp_lines-2.cfg     c/align_typedef_span_num_pp_lines.c
+10217  common/align_typedef_span_num_pp_lines-3.cfg     c/align_typedef_span_num_pp_lines.c
+
+# Bug: if else on func one liners leads to incorrect space #4590
+10218  c/nl_func_leave_one_liners_vbrace.cfg            c/nl_func_leave_one_liners_vbrace.c
+
+# global_span_num_*_lines tests (mixed lines via global fallback)
+10220  common/global_align_span_var_struct_num_lines-1.cfg  c/align_var_struct_span_num_mixed.c
+10221  common/global_align_span_var_struct_num_lines-2.cfg  c/align_var_struct_span_num_mixed.c
+10222  common/global_align_span_var_struct_num_lines-3.cfg  c/align_var_struct_span_num_mixed.c
+10223  common/global_align_span_var_def_num_lines-1.cfg  c/align_var_def_span_num_mixed.c
+10224  common/global_align_span_var_def_num_lines-2.cfg  c/align_var_def_span_num_mixed.c
+10225  common/global_align_span_var_def_num_lines-3.cfg  c/align_var_def_span_num_mixed.c
+10226  common/global_align_span_assign_num_lines-1.cfg  c/align_assign_span_num_mixed.c
+10227  common/global_align_span_assign_num_lines-2.cfg  c/align_assign_span_num_mixed.c
+10228  common/global_align_span_assign_num_lines-3.cfg  c/align_assign_span_num_mixed.c
+10229  common/global_align_span_enum_equ_num_lines-1.cfg  c/align_enum_equ_span_num_mixed.c
+10230  common/global_align_span_enum_equ_num_lines-2.cfg  c/align_enum_equ_span_num_mixed.c
+10231  common/global_align_span_enum_equ_num_lines-3.cfg  c/align_enum_equ_span_num_mixed.c
+10232  common/global_align_span_func_params_num_lines-1.cfg  c/align_func_params_span_num_mixed.c
+10233  common/global_align_span_func_params_num_lines-2.cfg  c/align_func_params_span_num_mixed.c
+10234  common/global_align_span_func_params_num_lines-3.cfg  c/align_func_params_span_num_mixed.c
+10235  common/global_align_span_func_proto_num_lines-1.cfg  c/align_func_proto_span_num_mixed.c
+10236  common/global_align_span_func_proto_num_lines-2.cfg  c/align_func_proto_span_num_mixed.c
+10237  common/global_align_span_func_proto_num_lines-3.cfg  c/align_func_proto_span_num_mixed.c
+10238  common/global_align_span_typedef_num_lines-1.cfg  c/align_typedef_span_num_mixed.c
+10239  common/global_align_span_typedef_num_lines-2.cfg  c/align_typedef_span_num_mixed.c
+10240  common/global_align_span_typedef_num_lines-3.cfg  c/align_typedef_span_num_mixed.c
+
+# For the following tests, the input file has 2 copies that should remain the same:
+#    - input/c/align_sf_call_span_num_mixed.c
+#    - input/cpp/align_sf_call_span_num_mixed_c.cpp
+# It is a copy instead of a file in a 'common' directory so
+# it keeps expected outputs into separate directories.
+# If you modify this file, please modify the other.
+# (See https://github.com/uncrustify/uncrustify/pull/4714)
+10241  common/align_sf_call_span_num_empty-1.cfg        c/align_sf_call_span_num_mixed.c
+10242  common/align_sf_call_span_num_empty-2.cfg        c/align_sf_call_span_num_mixed.c
+10243  common/align_sf_call_span_num_empty-3.cfg        c/align_sf_call_span_num_mixed.c
+10244  common/align_sf_call_span_num_pp-1.cfg           c/align_sf_call_span_num_mixed.c
+10245  common/align_sf_call_span_num_pp-2.cfg           c/align_sf_call_span_num_mixed.c
+10246  common/align_sf_call_span_num_pp-3.cfg           c/align_sf_call_span_num_mixed.c
+10247  common/align_sf_call_span_num_cmt-1.cfg          c/align_sf_call_span_num_mixed.c
+10248  common/align_sf_call_span_num_cmt-2.cfg          c/align_sf_call_span_num_mixed.c
+10249  common/align_sf_call_span_num_cmt-3.cfg          c/align_sf_call_span_num_mixed.c
+10250  common/align_sf_call_span_num_mixed-1.cfg        c/align_sf_call_span_num_mixed.c
+10251  common/align_sf_call_span_num_mixed-2.cfg        c/align_sf_call_span_num_mixed.c
+10252  common/align_sf_call_span_num_mixed-3.cfg        c/align_sf_call_span_num_mixed.c
+10253  common/align_sf_call_span_num_mixed-4.cfg        c/align_sf_call_span_num_mixed.c
+10254  common/align_sf_call_span_num_mixed-5.cfg        c/align_sf_call_span_num_mixed.c
+10255  common/align_sf_call_span_num_mixed-6.cfg        c/align_sf_call_span_num_mixed.c
+10256  common/global_align_span_sf_call_num_lines-1.cfg c/align_sf_call_span_num_mixed.c
+10257  common/global_align_span_sf_call_num_lines-2.cfg c/align_sf_call_span_num_mixed.c
+10258  common/global_align_span_sf_call_num_lines-3.cfg c/align_sf_call_span_num_mixed.c
+10259  common/align_right_cmt_span_num_empty-1.cfg        c/align_right_cmt_span_num_mixed.c
+10260  common/align_right_cmt_span_num_empty-2.cfg        c/align_right_cmt_span_num_mixed.c
+10261  common/align_right_cmt_span_num_empty-3.cfg        c/align_right_cmt_span_num_mixed.c
+10262  common/align_right_cmt_span_num_pp-1.cfg           c/align_right_cmt_span_num_mixed.c
+10263  common/align_right_cmt_span_num_pp-2.cfg           c/align_right_cmt_span_num_mixed.c
+10264  common/align_right_cmt_span_num_pp-3.cfg           c/align_right_cmt_span_num_mixed.c
+10265  common/align_right_cmt_span_num_cmt-1.cfg          c/align_right_cmt_span_num_mixed.c
+10266  common/align_right_cmt_span_num_cmt-2.cfg          c/align_right_cmt_span_num_mixed.c
+10267  common/align_right_cmt_span_num_cmt-3.cfg          c/align_right_cmt_span_num_mixed.c
+10268  common/align_right_cmt_span_num_mixed-1.cfg        c/align_right_cmt_span_num_mixed.c
+10269  common/align_right_cmt_span_num_mixed-2.cfg        c/align_right_cmt_span_num_mixed.c
+10270  common/align_right_cmt_span_num_mixed-3.cfg        c/align_right_cmt_span_num_mixed.c
+10271  common/align_right_cmt_span_num_mixed-4.cfg        c/align_right_cmt_span_num_mixed.c
+10272  common/align_right_cmt_span_num_mixed-5.cfg        c/align_right_cmt_span_num_mixed.c
+10273  common/align_right_cmt_span_num_mixed-6.cfg        c/align_right_cmt_span_num_mixed.c
+10274  common/global_align_span_right_cmt_num_lines-1.cfg c/align_right_cmt_span_num_mixed.c
+10275  common/global_align_span_right_cmt_num_lines-2.cfg c/align_right_cmt_span_num_mixed.c
+10276  common/global_align_span_right_cmt_num_lines-3.cfg c/align_right_cmt_span_num_mixed.c
+10277  common/align_pp_define_span_num_empty-1.cfg        c/align_pp_define_span_mixed.c
+10278  common/align_pp_define_span_num_empty-2.cfg        c/align_pp_define_span_mixed.c
+10279  common/align_pp_define_span_num_empty-3.cfg        c/align_pp_define_span_mixed.c
+10280  common/align_pp_define_span_num_pp-1.cfg           c/align_pp_define_span_mixed.c
+10281  common/align_pp_define_span_num_pp-2.cfg           c/align_pp_define_span_mixed.c
+10282  common/align_pp_define_span_num_pp-3.cfg           c/align_pp_define_span_mixed.c
+10283  common/align_pp_define_span_num_cmt-1.cfg          c/align_pp_define_span_mixed.c
+10284  common/align_pp_define_span_num_cmt-2.cfg          c/align_pp_define_span_mixed.c
+10285  common/align_pp_define_span_num_cmt-3.cfg          c/align_pp_define_span_mixed.c
+10286  common/align_pp_define_span_num_mixed-1.cfg        c/align_pp_define_span_mixed.c
+10287  common/align_pp_define_span_num_mixed-2.cfg        c/align_pp_define_span_mixed.c
+10288  common/align_pp_define_span_num_mixed-3.cfg        c/align_pp_define_span_mixed.c
+10289  common/align_pp_define_span_num_mixed-4.cfg        c/align_pp_define_span_mixed.c
+10290  common/align_pp_define_span_num_mixed-5.cfg        c/align_pp_define_span_mixed.c
+10291  common/align_pp_define_span_num_mixed-6.cfg        c/align_pp_define_span_mixed.c
+10292  common/global_align_span_pp_define_num_lines-1.cfg c/align_pp_define_span_mixed.c
+10293  common/global_align_span_pp_define_num_lines-2.cfg c/align_pp_define_span_mixed.c
+10294  common/global_align_span_pp_define_num_lines-3.cfg c/align_pp_define_span_mixed.c
+10295  common/sort_include_delimiters.cfg                 c/sort_include_delimiters.c
+10296  c/Issue_4767.cfg                                   c/Issue_4767.c
+10297  c/Issue_4767.cfg                                   c/Issue_4767_mixed.c
+10298  c/Issue_4767.cfg                                   c/Issue_4767_union.c
+10299  c/Issue_4767.cfg                                   c/Issue_4767_enum.c
+10301  c/attr_prefix.cfg                                  c/attr_prefix.c
+10302  c/attr_prefix_func_pre_blank.cfg                   c/attr_prefix_func_pre_blank.c
+10303  c/Issue_4794_var_def_blk.cfg                       c/Issue_4794_multiword_proto.c
+10304  c/Issue_4795_union_c.cfg                           c/Issue_4795_union_c.c
+10305  c/Issue_4790.cfg                                   c/Issue_4790.c
+10306  c/Issue_4790-2.cfg                                 c/Issue_4790.c
+
+# align_right_cmt_doxygen_cont
+10307  common/align_right_cmt_doxygen_cont-1.cfg          c/align_right_cmt_doxygen_cont.c
+10308  common/align_right_cmt_doxygen_cont-2.cfg          c/align_right_cmt_doxygen_cont.c
+10309  common/align_right_cmt_doxygen_cont-3.cfg          c/align_right_cmt_doxygen_cont.c
+10310  common/align_right_cmt_doxygen_cont-4.cfg          c/align_right_cmt_doxygen_cont.c
+10311  common/align_right_cmt_doxygen_cont-5.cfg          c/align_right_cmt_doxygen_cont.c
+
+# Issue 4750
+10312  c/Issue_4750.cfg                                   c/Issue_4750.c
+
+# align_func_proto_span: stacks at several levels
+10313  common/align_func_proto_deeper_level-1.cfg       c/align_func_proto_deeper_level.c
+10314  common/align_func_proto_deeper_level-2.cfg       c/align_func_proto_deeper_level.c
+
+# align_func_proto_span: several prototypes on one line
+10315  common/align_func_proto_same_line-1.cfg          c/align_func_proto_same_line.c
+10316  common/align_func_proto_same_line-2.cfg          c/align_func_proto_same_line.c
+10317  common/align_func_proto_same_line-3.cfg          c/align_func_proto_same_line.c
+10318  common/align_func_proto_same_line-4.cfg          c/align_func_proto_same_line.c
+
+# trailing comment of a line aligned again
+10319  common/align_cmt_after_realign-1.cfg             c/align_cmt_after_realign.c
+10320  common/align_cmt_after_realign-2.cfg             c/align_cmt_after_realign.c
+10321  common/align_cmt_after_realign-3.cfg             c/align_cmt_after_realign.c
+10322  common/align_cmt_after_realign-4.cfg             c/align_cmt_after_realign.c
+
+# space after a virtual brace open
+10323  common/space_after_vbrace_open-1.cfg             c/space_after_vbrace_open.c
+10324  common/space_after_vbrace_open-2.cfg             c/space_after_vbrace_open.c
+10325  common/space_after_vbrace_open-3.cfg             c/space_after_vbrace_open.c

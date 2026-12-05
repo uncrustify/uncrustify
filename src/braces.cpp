@@ -65,7 +65,7 @@ static void mod_full_brace_if_chain();
  *  - less than a certain length
  *  - doesn't mess up if/else stuff
  */
-static bool can_remove_braces(Chunk *bopen);
+bool can_remove_braces(Chunk const *bopen);
 
 
 /**
@@ -76,14 +76,14 @@ static bool can_remove_braces(Chunk *bopen);
  *
  * @return true (convert to real braces) or false (leave alone)
  */
-static bool should_add_braces(Chunk *vbopen);
+bool should_add_braces(Chunk const *vbopen);
 
 
 /**
  * Collect the text into txt that contains the full tag name.
  * Mainly for collecting namespace 'a.b.c' or function 'foo::bar()' names.
  */
-static void append_tag_name(UncText &txt, Chunk *pc);
+void append_tag_name(UncText &txt, Chunk const *pc);
 
 
 //! Remove the case brace, if allowable.
@@ -108,35 +108,35 @@ static void process_if_chain(Chunk *br_start);
  *
  * @param brace  the brace chunk whose predecessing parenthesis will be checked
  *
- * @pre   it needs to be of type CT_BRACE_OPEN or CT_BRACE_CLOSE,
+ * @pre   it needs to be of type E_Token::CT_BRACE_OPEN or E_Token::CT_BRACE_CLOSE,
  *        its parent type needs to be one of this types:
- *            CT_IF, CT_ELSEIF, CT_FOR, CT_USING_STMT, CT_WHILE,
- *            CT_FUNC_CLASS_DEF, CT_FUNC_DEF
+ *            E_Token::CT_IF, E_Token::CT_ELSEIF, E_Token::CT_FOR, E_Token::CT_USING_STMT, E_Token::CT_WHILE,
+ *            E_Token::CT_FUNC_CLASS_DEF, E_Token::CT_FUNC_DEF
  *
  * @return  false: if preconditions are not met,
  *                 if an error occurs while  counting the newline between the
  *                 parenthesis or
  *                 when no newlines are found between the parenthesis
  */
-static bool paren_multiline_before_brace(Chunk *brace)
+static bool paren_multiline_before_brace(Chunk const *brace)
 {
-   if (  (  brace->IsNot(CT_BRACE_OPEN)
-         && brace->IsNot(CT_BRACE_CLOSE))
-      || (  brace->GetParentType() != CT_IF
-         && brace->GetParentType() != CT_ELSEIF
-         && brace->GetParentType() != CT_FOR
-         && brace->GetParentType() != CT_USING_STMT
-         && brace->GetParentType() != CT_WHILE
-         && brace->GetParentType() != CT_FUNC_CLASS_DEF
-         && brace->GetParentType() != CT_FUNC_DEF))
+   if (  (  brace->IsNot(E_Token::CT_BRACE_OPEN)
+         && brace->IsNot(E_Token::CT_BRACE_CLOSE))
+      || (  brace->GetParentType() != E_Token::CT_IF
+         && brace->GetParentType() != E_Token::CT_ELSEIF
+         && brace->GetParentType() != E_Token::CT_FOR
+         && brace->GetParentType() != E_Token::CT_USING_STMT
+         && brace->GetParentType() != E_Token::CT_WHILE
+         && brace->GetParentType() != E_Token::CT_FUNC_CLASS_DEF
+         && brace->GetParentType() != E_Token::CT_FUNC_DEF))
    {
       return(false);
    }
-   const auto paren_t = CT_SPAREN_CLOSE;
+   const auto paren_t = E_Token::CT_SPAREN_CLOSE;
 
    // find parenthesis pair of the if/for/while/...
-   auto paren_close = brace->GetPrevType(paren_t, brace->GetLevel(), E_Scope::ALL);
-   auto paren_open  = paren_close->GetOpeningParen();
+   Chunk const *paren_close = brace->GetPrevType(paren_t, brace->GetLevel(), E_Scope::ALL);
+   Chunk       *paren_open  = paren_close->GetOpeningParen();
 
    if (  paren_close->IsNullChunk()
       || paren_open->IsNullChunk()
@@ -168,14 +168,14 @@ void do_braces()
 
    while (pc->IsNotNullChunk())
    {
-      if (  pc->IsNot(CT_BRACE_OPEN)
-         && pc->IsNot(CT_VBRACE_OPEN))
+      if (  pc->IsNot(E_Token::CT_BRACE_OPEN)
+         && pc->IsNot(E_Token::CT_VBRACE_OPEN))
       {
          pc = pc->GetNextNcNnl();
          continue;
       }
       Chunk         *br_open = pc;
-      const E_Token brc_type = E_Token(pc->GetType() + 1); // corresponds to closing type
+      const E_Token brc_type = pc->GetClosingParen()->GetType(); // corresponds to closing type
       // Detect empty bodies
       Chunk         *tmp = pc->GetNextNcNnl();
 
@@ -279,21 +279,21 @@ static void examine_braces()
 
    for (Chunk *pc = Chunk::GetTail(); pc->IsNotNullChunk();)
    {
-      Chunk *prev = pc->GetPrevType(CT_BRACE_OPEN);
+      Chunk *prev = pc->GetPrevType(E_Token::CT_BRACE_OPEN);
 
-      if (  pc->Is(CT_BRACE_OPEN)
+      if (  pc->Is(E_Token::CT_BRACE_OPEN)
          && !pc->TestFlags(PCF_IN_PREPROC)
-         && (  (  (  pc->GetParentType() == CT_IF
-                  || pc->GetParentType() == CT_ELSE
-                  || pc->GetParentType() == CT_ELSEIF)
+         && (  (  (  pc->GetParentType() == E_Token::CT_IF
+                  || pc->GetParentType() == E_Token::CT_ELSE
+                  || pc->GetParentType() == E_Token::CT_ELSEIF)
                && options::mod_full_brace_if() == IARF_REMOVE)
-            || (  pc->GetParentType() == CT_DO
+            || (  pc->GetParentType() == E_Token::CT_DO
                && options::mod_full_brace_do() == IARF_REMOVE)
-            || (  pc->GetParentType() == CT_FOR
+            || (  pc->GetParentType() == E_Token::CT_FOR
                && options::mod_full_brace_for() == IARF_REMOVE)
-            || (  pc->GetParentType() == CT_USING_STMT
+            || (  pc->GetParentType() == E_Token::CT_USING_STMT
                && options::mod_full_brace_using() == IARF_REMOVE)
-            || (  pc->GetParentType() == CT_WHILE
+            || (  pc->GetParentType() == E_Token::CT_WHILE
                && options::mod_full_brace_while() == IARF_REMOVE)))
       {
          if (  multiline_block
@@ -309,7 +309,7 @@ static void examine_braces()
 } // examine_braces
 
 
-static bool should_add_braces(Chunk *vbopen)
+bool should_add_braces(Chunk const *vbopen)
 {
    LOG_FUNC_ENTRY();
    log_rule_B("mod_full_brace_nl");
@@ -322,9 +322,9 @@ static bool should_add_braces(Chunk *vbopen)
    LOG_FMT(LBRDEL, "%s(%d): start on %zu:\n",
            __func__, __LINE__, vbopen->GetOrigLine());
 
-   size_t nl_count = 0;
+   size_t      nl_count = 0;
 
-   Chunk  *pc = Chunk::NullChunkPtr;
+   Chunk const *pc = Chunk::NullChunkPtr;
 
    for (pc = vbopen->GetNextNc(E_Scope::PREPROC);
         (pc->IsNotNullChunk() && pc->GetLevel() > vbopen->GetLevel());
@@ -348,7 +348,7 @@ static bool should_add_braces(Chunk *vbopen)
 }
 
 
-static bool can_remove_braces(Chunk *bopen)
+bool can_remove_braces(Chunk const *bopen)
 {
    LOG_FUNC_ENTRY();
    LOG_FMT(LBRDEL, "%s(%d): start on line %zu:\n",
@@ -361,7 +361,7 @@ static bool can_remove_braces(Chunk *bopen)
    }
    Chunk *pc = bopen->GetNextNcNnl(E_Scope::PREPROC);
 
-   if (pc->Is(CT_BRACE_CLOSE))
+   if (pc->Is(E_Token::CT_BRACE_CLOSE))
    {
       // Can't remove empty statement
       return(false);
@@ -370,7 +370,7 @@ static bool can_remove_braces(Chunk *bopen)
 
    log_rule_B("mod_full_brace_nl");
    const size_t nl_max = options::mod_full_brace_nl();
-   Chunk        *prev  = Chunk::NullChunkPtr;
+   Chunk const  *prev  = Chunk::NullChunkPtr;
 
    size_t       semi_count = 0;
    bool         hit_semi   = false;
@@ -380,13 +380,13 @@ static bool can_remove_braces(Chunk *bopen)
 
    pc = bopen->GetNextNc(E_Scope::ALL);
    LOG_FMT(LBRDEL, "%s(%d):  - begin with token '%s', orig line is %zu, orig col is %zu\n",
-           __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+           __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
 
    while (  pc->IsNotNullChunk()
          && pc->GetLevel() >= level)
    {
       LOG_FMT(LBRDEL, "%s(%d): test token '%s', orig line is %zu, orig col is %zu\n",
-              __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
 
       if (pc->TestFlags(PCF_IN_PREPROC))
       {
@@ -408,11 +408,11 @@ static bool can_remove_braces(Chunk *bopen)
       }
       else
       {
-         if (pc->Is(CT_BRACE_OPEN))
+         if (pc->Is(E_Token::CT_BRACE_OPEN))
          {
             br_count++;
          }
-         else if (pc->Is(CT_BRACE_CLOSE))
+         else if (pc->Is(E_Token::CT_BRACE_CLOSE))
          {
             if (br_count == 0)
             {
@@ -431,8 +431,8 @@ static bool can_remove_braces(Chunk *bopen)
                hit_semi = true;
             }
          }
-         else if (  (  pc->Is(CT_IF)
-                    || pc->Is(CT_ELSEIF))
+         else if (  (  pc->Is(E_Token::CT_IF)
+                    || pc->Is(E_Token::CT_ELSEIF))
                  && br_count == 0)
          {
             if_count++;
@@ -447,32 +447,32 @@ static bool can_remove_braces(Chunk *bopen)
                LOG_FMT(LBRDEL, "%s(%d):  no close brace\n", __func__, __LINE__);
                return(false);
             }
-            LOG_FMT(LBRDEL, "%s(%d): Text() '%s', orig line is %zu, semi_count is %zu\n",
-                    __func__, __LINE__, pc->Text(), pc->GetOrigLine(), semi_count);
+            LOG_FMT(LBRDEL, "%s(%d): text '%s', orig line is %zu, semi_count is %zu\n",
+                    __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), semi_count);
 
-            if (pc->Is(CT_ELSE))
+            if (pc->Is(E_Token::CT_ELSE))
             {
                LOG_FMT(LBRDEL, "%s(%d):  bailed on '%s' on line %zu\n",
-                       __func__, __LINE__, pc->Text(), pc->GetOrigLine());
+                       __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine());
                return(false);
             }
 
             if (  pc->IsSemicolon()
-               || pc->Is(CT_IF)
-               || pc->Is(CT_ELSEIF)
-               || pc->Is(CT_FOR)
-               || pc->Is(CT_DO)
-               || pc->Is(CT_WHILE)
-               || pc->Is(CT_USING_STMT)
-               || (  pc->Is(CT_BRACE_OPEN)
-                  && prev->Is(CT_FPAREN_CLOSE)))
+               || pc->Is(E_Token::CT_IF)
+               || pc->Is(E_Token::CT_ELSEIF)
+               || pc->Is(E_Token::CT_FOR)
+               || pc->Is(E_Token::CT_DO)
+               || pc->Is(E_Token::CT_WHILE)
+               || pc->Is(E_Token::CT_USING_STMT)
+               || (  pc->Is(E_Token::CT_BRACE_OPEN)
+                  && prev->Is(E_Token::CT_FPAREN_CLOSE)))
             {
                hit_semi |= pc->IsSemicolon();
 
                if (++semi_count > 1)
                {
                   LOG_FMT(LBRDEL, "%s(%d):  bailed on %zu because of '%s' on line %zu\n",
-                          __func__, __LINE__, bopen->GetOrigLine(), pc->Text(), pc->GetOrigLine());
+                          __func__, __LINE__, bopen->GetOrigLine(), pc->GetLogText(), pc->GetOrigLine());
                   return(false);
                }
             }
@@ -488,15 +488,15 @@ static bool can_remove_braces(Chunk *bopen)
       return(false);
    }
 
-   if (  pc->Is(CT_BRACE_CLOSE)
-      && pc->GetParentType() == CT_IF)
+   if (  pc->Is(E_Token::CT_BRACE_CLOSE)
+      && pc->GetParentType() == E_Token::CT_IF)
    {
-      Chunk *next     = pc->GetNextNcNnl(E_Scope::PREPROC);
-      Chunk *tmp_prev = pc->GetPrevNcNnl(E_Scope::PREPROC);
+      Chunk const *next     = pc->GetNextNcNnl(E_Scope::PREPROC);
+      Chunk const *tmp_prev = pc->GetPrevNcNnl(E_Scope::PREPROC);
 
-      if (  next->Is(CT_ELSE)
+      if (  next->Is(E_Token::CT_ELSE)
          && tmp_prev->IsBraceClose()
-         && tmp_prev->GetParentType() == CT_IF)
+         && tmp_prev->GetParentType() == E_Token::CT_IF)
       {
          LOG_FMT(LBRDEL, "%s(%d):  - bailed on '%s'[%s] on line %zu due to 'if' and 'else' sequence\n",
                  __func__, __LINE__, get_token_name(pc->GetType()), get_token_name(pc->GetParentType()),
@@ -507,7 +507,7 @@ static bool can_remove_braces(Chunk *bopen)
    LOG_FMT(LBRDEL, "%s(%d):  - end on '%s' on line %zu. if_count is %zu semi_count is %zu\n",
            __func__, __LINE__, get_token_name(pc->GetType()), pc->GetOrigLine(), if_count, semi_count);
 
-   return(  pc->Is(CT_BRACE_CLOSE)
+   return(  pc->Is(E_Token::CT_BRACE_CLOSE)
          && pc->GetPpLevel() == bopen->GetPpLevel());
 } // can_remove_braces
 
@@ -523,7 +523,7 @@ static void examine_brace(Chunk *bopen)
    log_rule_B("mod_full_brace_nl");
    const size_t nl_max = options::mod_full_brace_nl();
 
-   Chunk        *prev      = Chunk::NullChunkPtr;
+   Chunk const  *prev      = Chunk::NullChunkPtr;
    size_t       semi_count = 0;
    bool         hit_semi   = false;
    size_t       nl_count   = 0;
@@ -535,15 +535,15 @@ static void examine_brace(Chunk *bopen)
    while (  pc->IsNotNullChunk()
          && pc->GetLevel() >= level)
    {
-      if (pc->Is(CT_NEWLINE))
+      if (pc->Is(E_Token::CT_NEWLINE))
       {
          LOG_FMT(LBRDEL, "%s(%d): orig line is %zu, orig col is %zu, <Newline>\n",
                  __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol());
       }
       else
       {
-         LOG_FMT(LBRDEL, "%s(%d): orig line is %zu, orig col is %zu, Text() '%s'\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
+         LOG_FMT(LBRDEL, "%s(%d): orig line is %zu, orig col is %zu, text '%s'\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
       }
 
       if (pc->TestFlags(PCF_IN_PREPROC))
@@ -567,17 +567,17 @@ static void examine_brace(Chunk *bopen)
       }
       else
       {
-         LOG_FMT(LBRDEL, "%s(%d): for pc->Text() '%s', pc->GetLevel() is %zu,  bopen->GetLevel() is %zu\n",
-                 __func__, __LINE__, pc->Text(), pc->GetLevel(), bopen->GetLevel());
+         LOG_FMT(LBRDEL, "%s(%d): for text '%s', pc->GetLevel() is %zu,  bopen->GetLevel() is %zu\n",
+                 __func__, __LINE__, pc->GetLogText(), pc->GetLevel(), bopen->GetLevel());
 
-         if (  pc->Is(CT_BRACE_OPEN)
+         if (  pc->Is(E_Token::CT_BRACE_OPEN)
             && pc->GetLevel() == bopen->GetLevel())
          {
             br_count++;
             LOG_FMT(LBRDEL, "%s(%d): br_count is now %d, pc->GetLevel() is %zu,  bopen->GetLevel() is %zu\n",
                     __func__, __LINE__, br_count, pc->GetLevel(), bopen->GetLevel());
          }
-         else if (  pc->Is(CT_BRACE_CLOSE)
+         else if (  pc->Is(E_Token::CT_BRACE_CLOSE)
                  && pc->GetLevel() == bopen->GetLevel())
          {
             if (br_count == 0)
@@ -593,18 +593,18 @@ static void examine_brace(Chunk *bopen)
 
             if (br_count == 0)
             {
-               Chunk *next = pc->GetNextNcNnl(E_Scope::PREPROC);
+               Chunk const *next = pc->GetNextNcNnl(E_Scope::PREPROC);
 
                if (  next->IsNullChunk()
-                  || next->IsNot(CT_BRACE_CLOSE))
+                  || next->IsNot(E_Token::CT_BRACE_CLOSE))
                {
                   LOG_FMT(LBRDEL, "%s(%d):  junk after close brace\n", __func__, __LINE__);
                   return;
                }
             }
          }
-         else if (  (  pc->Is(CT_IF)
-                    || pc->Is(CT_ELSEIF))
+         else if (  (  pc->Is(E_Token::CT_IF)
+                    || pc->Is(E_Token::CT_ELSEIF))
                  && br_count == 0)
          {
             if_count++;
@@ -621,42 +621,42 @@ static void examine_brace(Chunk *bopen)
                LOG_FMT(LBRDEL, "%s(%d):  no close brace\n", __func__, __LINE__);
                return;
             }
-            LOG_FMT(LBRDEL, "%s(%d): Text() '%s', orig line is %zu, semi_count is %zu\n",
-                    __func__, __LINE__, pc->Text(), pc->GetOrigLine(), semi_count);
+            LOG_FMT(LBRDEL, "%s(%d): text '%s', orig line is %zu, semi_count is %zu\n",
+                    __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), semi_count);
 
-            if (pc->Is(CT_ELSE))
+            if (pc->Is(E_Token::CT_ELSE))
             {
                LOG_FMT(LBRDEL, "%s(%d):  bailed on '%s' on line %zu\n",
-                       __func__, __LINE__, pc->Text(), pc->GetOrigLine());
+                       __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine());
                return;
             }
 
             if (prev->IsNotNullChunk())
             {
-               LOG_FMT(LBRDEL, "%s(%d): orig line is %zu, orig col is %zu, Text() '%s', prev->Text '%s', prev->GetType() %s\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), prev->Text(), get_token_name(prev->GetType()));
+               LOG_FMT(LBRDEL, "%s(%d): orig line is %zu, orig col is %zu, text '%s', prev->Text '%s', prev->GetType() %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), prev->GetLogText(), get_token_name(prev->GetType()));
             }
             else
             {
-               LOG_FMT(LBRDEL, "%s(%d): orig line is %zu, orig col is %zu, Text() '%s', prev is a null chunk\n",
-                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
+               LOG_FMT(LBRDEL, "%s(%d): orig line is %zu, orig col is %zu, text '%s', prev is a null chunk\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
             }
-            LOG_FMT(LBRDEL, "%s(%d): for pc->Text() '%s', pc->GetLevel() is %zu,  bopen->GetLevel() is %zu\n",
-                    __func__, __LINE__, pc->Text(), pc->GetLevel(), bopen->GetLevel());
+            LOG_FMT(LBRDEL, "%s(%d): for text '%s', pc->GetLevel() is %zu,  bopen->GetLevel() is %zu\n",
+                    __func__, __LINE__, pc->GetLogText(), pc->GetLevel(), bopen->GetLevel());
 
             if (  pc->IsSemicolon()
-               || pc->Is(CT_IF)
-               || pc->Is(CT_ELSEIF)
-               || pc->Is(CT_FOR)
-               || pc->Is(CT_DO)
-               || pc->Is(CT_WHILE)
-               || pc->Is(CT_SWITCH)
-               || pc->Is(CT_USING_STMT)
-               || (  pc->Is(CT_BRACE_OPEN)
+               || pc->Is(E_Token::CT_IF)
+               || pc->Is(E_Token::CT_ELSEIF)
+               || pc->Is(E_Token::CT_FOR)
+               || pc->Is(E_Token::CT_DO)
+               || pc->Is(E_Token::CT_WHILE)
+               || pc->Is(E_Token::CT_SWITCH)
+               || pc->Is(E_Token::CT_USING_STMT)
+               || (  pc->Is(E_Token::CT_BRACE_OPEN)
                   && pc->GetLevel() == bopen->GetLevel())) // Issue #1758
             {
-               LOG_FMT(LBRDEL, "%s(%d): pc->Text() '%s', orig line is %zu, orig col is %zu, level is %zu\n",
-                       __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
+               LOG_FMT(LBRDEL, "%s(%d): text '%s', orig line is %zu, orig col is %zu, level is %zu\n",
+                       __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
                hit_semi |= pc->IsSemicolon();
                semi_count++;
                LOG_FMT(LBRDEL, "%s(%d): semi_count is %zu\n",
@@ -665,7 +665,7 @@ static void examine_brace(Chunk *bopen)
                if (semi_count > 1)
                {
                   LOG_FMT(LBRDEL, "%s(%d):  bailed on %zu because of '%s' on line %zu\n",
-                          __func__, __LINE__, bopen->GetOrigLine(), pc->Text(), pc->GetOrigLine());
+                          __func__, __LINE__, bopen->GetOrigLine(), pc->GetLogText(), pc->GetOrigLine());
                   return;
                }
             }
@@ -683,13 +683,13 @@ static void examine_brace(Chunk *bopen)
    LOG_FMT(LBRDEL, "%s(%d):  - end on '%s' on line %zu. if_count is %zu, semi_count is %zu\n",
            __func__, __LINE__, get_token_name(pc->GetType()), pc->GetOrigLine(), if_count, semi_count);
 
-   if (pc->Is(CT_BRACE_CLOSE))
+   if (pc->Is(E_Token::CT_BRACE_CLOSE))
    {
-      Chunk *next = pc->GetNextNcNnl();
+      Chunk const *next = pc->GetNextNcNnl();
 
       if (next->IsNotNullChunk())
       {
-         while (next->Is(CT_VBRACE_CLOSE))
+         while (next->Is(E_Token::CT_VBRACE_CLOSE))
          {
             next = next->GetNextNcNnl();
          }
@@ -701,8 +701,8 @@ static void examine_brace(Chunk *bopen)
          }
 
          if (  if_count > 0
-            && (  next->Is(CT_ELSE)
-               || next->Is(CT_ELSEIF)))
+            && (  next->Is(E_Token::CT_ELSE)
+               || next->Is(E_Token::CT_ELSEIF)))
          {
             LOG_FMT(LBRDEL, "%s(%d):  bailed on because 'else' is next and %zu ifs\n",
                     __func__, __LINE__, if_count);
@@ -717,11 +717,11 @@ static void examine_brace(Chunk *bopen)
          LOG_FMT(LBRDEL, "%s(%d): bopen->GetParentType() is %s\n",
                  __func__, __LINE__, get_token_name(bopen->GetParentType()));
 
-         if (bopen->GetParentType() == CT_ELSE)
+         if (bopen->GetParentType() == E_Token::CT_ELSE)
          {
             Chunk *tmp_next = bopen->GetNextNcNnl();
 
-            if (tmp_next->Is(CT_IF))
+            if (tmp_next->Is(E_Token::CT_IF))
             {
                Chunk *tmp_prev = bopen->GetPrevNcNnl();
                LOG_FMT(LBRDEL, "%s(%d):  else-if removing braces on line %zu and %zu\n",
@@ -756,7 +756,7 @@ static void examine_brace(Chunk *bopen)
    else
    {
       LOG_FMT(LBRDEL, "%s(%d):  not a close brace? - '%s'\n",
-              __func__, __LINE__, pc->Text());
+              __func__, __LINE__, pc->GetLogText());
    }
 } // examine_brace
 
@@ -771,10 +771,10 @@ static void convert_brace(Chunk *br)
    }
    Chunk *tmp;
 
-   if (br->Is(CT_BRACE_OPEN))
+   if (br->Is(E_Token::CT_BRACE_OPEN))
    {
-      br->SetType(CT_VBRACE_OPEN);
-      br->Str().clear();
+      br->SetType(E_Token::CT_VBRACE_OPEN);
+      br->Text().clear();
       tmp = br->GetPrev();
 
       if (tmp->IsNullChunk())
@@ -782,10 +782,24 @@ static void convert_brace(Chunk *br)
          return;
       }
    }
-   else if (br->Is(CT_BRACE_CLOSE))
+   else if (br->Is(E_Token::CT_BRACE_CLOSE))
    {
-      br->SetType(CT_VBRACE_CLOSE);
-      br->Str().clear();
+      br->SetType(E_Token::CT_VBRACE_CLOSE);
+      br->Text().clear();
+
+      // Issue #4790
+      // The blank lines before a removed close brace are no longer
+      // checked by eat_blanks_before_close_brace, so apply it here.
+      Chunk *prev = br->GetPrev();
+
+      log_rule_B("eat_blanks_before_close_brace");
+
+      if (  options::eat_blanks_before_close_brace()
+         && prev->IsNewline()
+         && prev->GetNlCount() > 1)
+      {
+         prev->SetNlCount(1);
+      }
       tmp = br->GetNext();
 
       if (tmp->IsNullChunk())
@@ -813,29 +827,50 @@ static void convert_brace(Chunk *br)
       {
          // Issue #2219
          // look for opening brace
-         Chunk *brace = Chunk::NullChunkPtr;
+         Chunk const *brace = Chunk::NullChunkPtr;
 
-         if (br->Is(CT_VBRACE_OPEN))
+         if (br->Is(E_Token::CT_VBRACE_OPEN))
          {
             brace = tmp;
          }
-         else if (br->Is(CT_VBRACE_CLOSE))
+         else if (br->Is(E_Token::CT_VBRACE_CLOSE))
          {
             brace = br->GetOpeningParen();
 
             if (brace->IsNullChunk())
             {
-               brace = br->GetPrevType(CT_BRACE_OPEN, br->GetLevel());
+               brace = br->GetPrevType(E_Token::CT_BRACE_OPEN, br->GetLevel());
             }
          }
 
-         if (  br->Is(CT_VBRACE_OPEN)
-            || (  br->Is(CT_VBRACE_CLOSE)
+         if (  br->Is(E_Token::CT_VBRACE_OPEN)
+            || (  br->Is(E_Token::CT_VBRACE_CLOSE)
                && brace->GetOrigLine() < tmp->GetOrigLine()))
          {
             if (tmp->SafeToDeleteNl())
             {
                Chunk::Delete(tmp);
+            }
+            else if (br->Is(E_Token::CT_VBRACE_CLOSE))
+            {
+               // Issue #4790
+               // The newline after the brace must stay, for example
+               // before a preprocessor line, so remove the line the
+               // brace was on by using the newline before it.
+               Chunk *prev = br->GetPrev();
+
+               if (  prev->IsNewline()
+                  && prev->SafeToDeleteNl())
+               {
+                  if (prev->GetNlCount() > 1)
+                  {
+                     prev->SetNlCount(prev->GetNlCount() - 1);
+                  }
+                  else
+                  {
+                     Chunk::Delete(prev);
+                  }
+               }
             }
          }
       }
@@ -847,10 +882,11 @@ static void convert_vbrace(Chunk *vbr)
 {
    LOG_FUNC_ENTRY();
 
-   if (vbr->Is(CT_VBRACE_OPEN))
+   if (vbr->Is(E_Token::CT_VBRACE_OPEN))
    {
-      vbr->SetType(CT_BRACE_OPEN);
-      vbr->Str() = "{";
+      vbr->SetType(E_Token::CT_BRACE_OPEN);
+      vbr->Text() = "{";
+      vbr->SetOrigColEnd(vbr->GetOrigCol() + 1);
 
       /*
        * If the next chunk is a preprocessor, then move the open brace after the
@@ -858,17 +894,18 @@ static void convert_vbrace(Chunk *vbr)
        */
       Chunk *tmp = vbr->GetNext();
 
-      if (tmp->Is(CT_PREPROC))
+      if (tmp->Is(E_Token::CT_PREPROC))
       {
          tmp = vbr->GetNext(E_Scope::PREPROC);
          vbr->MoveAfter(tmp);
          newline_add_after(vbr);
       }
    }
-   else if (vbr->Is(CT_VBRACE_CLOSE))
+   else if (vbr->Is(E_Token::CT_VBRACE_CLOSE))
    {
-      vbr->SetType(CT_BRACE_CLOSE);
-      vbr->Str() = "}";
+      vbr->SetType(E_Token::CT_BRACE_CLOSE);
+      vbr->Text() = "}";
+      vbr->SetOrigColEnd(vbr->GetOrigCol() + 1);
 
       /*
        * If the next chunk is a comment, followed by a newline, then
@@ -908,26 +945,26 @@ static void convert_vbrace_to_brace()
 
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNextNcNnl())
    {
-      if (pc->IsNot(CT_VBRACE_OPEN))
+      if (pc->IsNot(E_Token::CT_VBRACE_OPEN))
       {
          continue;
       }
       auto const in_preproc = pc->TestFlags(PCF_IN_PREPROC);
 
-      if (  (  (  pc->GetParentType() == CT_IF
-               || pc->GetParentType() == CT_ELSE
-               || pc->GetParentType() == CT_ELSEIF)
+      if (  (  (  pc->GetParentType() == E_Token::CT_IF
+               || pc->GetParentType() == E_Token::CT_ELSE
+               || pc->GetParentType() == E_Token::CT_ELSEIF)
             && (options::mod_full_brace_if() & IARF_ADD)
             && !options::mod_full_brace_if_chain())
-         || (  pc->GetParentType() == CT_FOR
+         || (  pc->GetParentType() == E_Token::CT_FOR
             && (options::mod_full_brace_for() & IARF_ADD))
-         || (  pc->GetParentType() == CT_DO
+         || (  pc->GetParentType() == E_Token::CT_DO
             && (options::mod_full_brace_do() & IARF_ADD))
-         || (  pc->GetParentType() == CT_WHILE
+         || (  pc->GetParentType() == E_Token::CT_WHILE
             && (options::mod_full_brace_while() & IARF_ADD))
-         || (  pc->GetParentType() == CT_USING_STMT
+         || (  pc->GetParentType() == E_Token::CT_USING_STMT
             && (options::mod_full_brace_using() & IARF_ADD))
-         || (  pc->GetParentType() == CT_FUNC_DEF
+         || (  pc->GetParentType() == E_Token::CT_FUNC_DEF
             && (options::mod_full_brace_function() & IARF_ADD)))
       {
          // Find the matching vbrace close
@@ -944,7 +981,7 @@ static void convert_vbrace_to_brace()
             }
 
             if (  pc->GetBraceLevel() == tmp->GetBraceLevel()
-               && tmp->Is(CT_VBRACE_CLOSE)
+               && tmp->Is(E_Token::CT_VBRACE_CLOSE)
                && pc->GetParentType() == tmp->GetParentType()
                && ((tmp->GetFlags() & PCF_IN_PREPROC) == (pc->GetFlags() & PCF_IN_PREPROC)))
             {
@@ -975,45 +1012,45 @@ Chunk *insert_comment_after(Chunk *ref, E_Token cmt_type,
 
    new_cmt.SetFlags(ref->GetFlags() & PCF_COPY_FLAGS);
    new_cmt.SetType(cmt_type);
-   new_cmt.Str().clear();
+   new_cmt.Text().clear();
 
-   if (cmt_type == CT_COMMENT_CPP)
+   if (cmt_type == E_Token::CT_COMMENT_CPP)
    {
-      new_cmt.Str().append("// ");
-      new_cmt.Str().append(cmt_text);
+      new_cmt.Text().append("// ");
+      new_cmt.Text().append(cmt_text);
    }
    else
    {
-      if (ref->Is(CT_PP_ELSE))
+      if (ref->Is(E_Token::CT_PP_ELSE))
       {  // make test c/ 02501 stable
-         new_cmt.Str().append(" ");
+         new_cmt.Text().append(" ");
       }
-      new_cmt.Str().append("/* ");
-      new_cmt.Str().append(cmt_text);
-      new_cmt.Str().append(" */");
+      new_cmt.Text().append("/* ");
+      new_cmt.Text().append(cmt_text);
+      new_cmt.Text().append(" */");
    }
    // TODO: expand comment type to cover other comment styles?
 
-   new_cmt.SetColumn(ref->GetColumn() + ref->Len() + 1);
+   new_cmt.SetColumn(ref->GetColumnEnd() + 1);
    new_cmt.SetOrigCol(new_cmt.GetColumn());
 
    return(new_cmt.CopyAndAddAfter(ref));
 }
 
 
-static void append_tag_name(UncText &txt, Chunk *pc)
+void append_tag_name(UncText &txt, Chunk const *pc)
 {
    LOG_FUNC_ENTRY();
    Chunk *tmp = pc->GetPrevNcNnl();
 
    LOG_FMT(LMCB, "%s(%d): txt is '%s'\n",
-           __func__, __LINE__, txt.c_str());
+           __func__, __LINE__, txt.GetLogText());
 
    // step backwards over all a::b stuff
    while (tmp->IsNotNullChunk())
    {
-      if (  tmp->IsNot(CT_DC_MEMBER)
-         && tmp->IsNot(CT_MEMBER))
+      if (  tmp->IsNot(E_Token::CT_DC_MEMBER)
+         && tmp->IsNot(E_Token::CT_MEMBER))
       {
          break;
       }
@@ -1025,29 +1062,29 @@ static void append_tag_name(UncText &txt, Chunk *pc)
          break;
       }
    }
-   txt += pc->GetStr();
+   txt += pc->GetText();
    LOG_FMT(LMCB, "%s(%d): txt is '%s'\n",
-           __func__, __LINE__, txt.c_str());
+           __func__, __LINE__, txt.GetLogText());
 
    pc = pc->GetNextNcNnl();
 
    while (pc->IsNotNullChunk())
    {
-      if (  pc->IsNot(CT_DC_MEMBER)
-         && pc->IsNot(CT_MEMBER))
+      if (  pc->IsNot(E_Token::CT_DC_MEMBER)
+         && pc->IsNot(E_Token::CT_MEMBER))
       {
          break;
       }
-      txt += pc->GetStr();
+      txt += pc->GetText();
       LOG_FMT(LMCB, "%s(%d): txt is '%s'\n",
-              __func__, __LINE__, txt.c_str());
+              __func__, __LINE__, txt.GetLogText());
       pc = pc->GetNextNcNnl();
 
       if (pc->IsNotNullChunk())
       {
-         txt += pc->GetStr();
+         txt += pc->GetText();
          LOG_FMT(LMCB, "%s(%d): txt is '%s'\n",
-                 __func__, __LINE__, txt.c_str());
+                 __func__, __LINE__, txt.GetLogText());
       }
       pc = pc->GetNextNcNnl();
    }
@@ -1064,34 +1101,34 @@ void add_long_closebrace_comment()
 
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNextNcNnl())
    {
-      if (  pc->Is(CT_FUNC_DEF)
-         || pc->Is(CT_OC_MSG_DECL))
+      if (  pc->Is(E_Token::CT_FUNC_DEF)
+         || pc->Is(E_Token::CT_OC_MSG_DECL))
       {
          fcn_pc = pc;
       }
-      else if (pc->Is(CT_SWITCH))
+      else if (pc->Is(E_Token::CT_SWITCH))
       {
          // pointless, since it always has the text "switch"
          sw_pc = pc;
       }
-      else if (pc->Is(CT_NAMESPACE))
+      else if (pc->Is(E_Token::CT_NAMESPACE))
       {
          ns_pc = pc;
       }
-      else if (pc->Is(CT_CLASS))
+      else if (pc->Is(E_Token::CT_CLASS))
       {
          cl_pc = pc;
       }
 
-      if (  pc->IsNot(CT_BRACE_OPEN)
+      if (  pc->IsNot(E_Token::CT_BRACE_OPEN)
          || pc->TestFlags(PCF_IN_PREPROC))
       {
          continue;
       }
-      Chunk  *br_open = pc;
-      size_t nl_count = 0;
+      Chunk const *br_open = pc;
+      size_t      nl_count = 0;
 
-      Chunk  *tmp = pc;
+      Chunk       *tmp = pc;
 
       while ((tmp = tmp->GetNext(E_Scope::PREPROC))->IsNotNullChunk())
       {
@@ -1103,7 +1140,7 @@ void add_long_closebrace_comment()
 
          // handle only matching closing braces, skip other chunks
          if (  tmp->GetLevel() != br_open->GetLevel()
-            || tmp->IsNot(CT_BRACE_CLOSE))
+            || tmp->IsNot(E_Token::CT_BRACE_CLOSE))
          {
             continue;
          }
@@ -1112,7 +1149,7 @@ void add_long_closebrace_comment()
          tmp = tmp->GetNext();
 
          // check for a possible end semicolon
-         if (tmp->Is(CT_SEMICOLON))
+         if (tmp->Is(E_Token::CT_SEMICOLON))
          {
             // set br_close to the semi token,
             // as br_close is used to add the comment after it
@@ -1127,12 +1164,12 @@ void add_long_closebrace_comment()
          {
             break;
          }
-         size_t  nl_min  = 0;
-         Chunk   *tag_pc = Chunk::NullChunkPtr;
-         UncText xstr;
+         size_t      nl_min  = 0;
+         Chunk const *tag_pc = Chunk::NullChunkPtr;
+         UncText     xstr;
 
-         if (  br_open->GetParentType() == CT_FUNC_DEF
-            || br_open->GetParentType() == CT_OC_MSG_DECL)
+         if (  br_open->GetParentType() == E_Token::CT_FUNC_DEF
+            || br_open->GetParentType() == E_Token::CT_OC_MSG_DECL)
          {
             log_rule_B("mod_add_long_function_closebrace_comment");
             nl_min = options::mod_add_long_function_closebrace_comment();
@@ -1142,65 +1179,64 @@ void add_long_closebrace_comment()
             {
                append_tag_name(xstr, tag_pc);
                LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                       __func__, __LINE__, xstr.c_str());
+                       __func__, __LINE__, xstr.GetLogText());
             }
          }
-         else if (  br_open->GetParentType() == CT_SWITCH
+         else if (  br_open->GetParentType() == E_Token::CT_SWITCH
                  && sw_pc->IsNotNullChunk())
          {
             log_rule_B("mod_add_long_switch_closebrace_comment");
             nl_min = options::mod_add_long_switch_closebrace_comment();
             tag_pc = sw_pc;
-            xstr   = sw_pc->GetStr();
+            xstr   = sw_pc->GetText();
             LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                    __func__, __LINE__, xstr.c_str());
+                    __func__, __LINE__, xstr.GetLogText());
          }
-         else if (  br_open->GetParentType() == CT_NAMESPACE
+         else if (  br_open->GetParentType() == E_Token::CT_NAMESPACE
                  && ns_pc->IsNotNullChunk())
          {
             log_rule_B("mod_add_long_namespace_closebrace_comment");
             nl_min = options::mod_add_long_namespace_closebrace_comment();
             tag_pc = ns_pc;
-            xstr   = tag_pc->GetStr();    // add 'namespace' to the string
+            xstr   = tag_pc->GetText();    // add 'namespace' to the string
             LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                    __func__, __LINE__, xstr.c_str());
+                    __func__, __LINE__, xstr.GetLogText());
 
             // next chunk, normally is going to be the namespace name
             // append it with a space to generate "namespace xyz"
-            Chunk *tmp_next = tag_pc->GetNextNcNnl();
+            Chunk const *tmp_next = tag_pc->GetNextNcNnl();
 
-            if (tmp_next->IsNot(CT_BRACE_OPEN)) // anonymous namespace -> ignore
+            if (tmp_next->IsNot(E_Token::CT_BRACE_OPEN)) // anonymous namespace -> ignore
             {
                xstr.append(" ");
                LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                       __func__, __LINE__, xstr.c_str());
+                       __func__, __LINE__, xstr.GetLogText());
                append_tag_name(xstr, tmp_next);
                LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                       __func__, __LINE__, xstr.c_str());
+                       __func__, __LINE__, xstr.GetLogText());
             }
          }
-         else if (  br_open->GetParentType() == CT_CLASS
+         else if (  br_open->GetParentType() == E_Token::CT_CLASS
                  && cl_pc->IsNotNullChunk()
                  && (  !language_is_set(lang_flag_e::LANG_CPP) // proceed if not C++
-                    || br_close->Is(CT_SEMICOLON)))            // else a C++ class needs to end with a semicolon
+                    || br_close->Is(E_Token::CT_SEMICOLON)))   // else a C++ class needs to end with a semicolon
          {
             log_rule_B("mod_add_long_class_closebrace_comment");
             nl_min = options::mod_add_long_class_closebrace_comment();
             tag_pc = cl_pc;
-            xstr   = tag_pc->GetStr();
+            xstr   = tag_pc->GetText();
             LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                    __func__, __LINE__, xstr.c_str());
-
-            Chunk *tmp_next = cl_pc->GetNext();
+                    __func__, __LINE__, xstr.GetLogText());
 
             if (tag_pc->IsNotNullChunk())
             {
                xstr.append(" ");
                LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                       __func__, __LINE__, xstr.c_str());
+                       __func__, __LINE__, xstr.GetLogText());
+               Chunk const *tmp_next = cl_pc->GetNext();
                append_tag_name(xstr, tmp_next);
                LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                       __func__, __LINE__, xstr.c_str());
+                       __func__, __LINE__, xstr.GetLogText());
             }
          }
 
@@ -1213,18 +1249,18 @@ void add_long_closebrace_comment()
             if (options::mod_add_force_c_closebrace_comment())
             {
                // force the C comment style
-               style = CT_COMMENT;
+               style = E_Token::CT_COMMENT;
             }
             else
             {
                // use the comment style that fits to the selected language
                style = (  language_is_set(lang_flag_e::LANG_CPP)
                        || language_is_set(lang_flag_e::LANG_CS))
-                          ? CT_COMMENT_CPP : CT_COMMENT;
+                          ? E_Token::CT_COMMENT_CPP : E_Token::CT_COMMENT;
             }
             // Add a comment after the close brace
             LOG_FMT(LMCB, "%s(%d): xstr is '%s'\n",
-                    __func__, __LINE__, xstr.c_str());
+                    __func__, __LINE__, xstr.GetLogText());
             insert_comment_after(br_close, style, xstr);
          }
          break;
@@ -1240,9 +1276,9 @@ static void move_case_break()
 
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNextNcNnl())
    {
-      if (  pc->Is(CT_BREAK)
-         && prev->Is(CT_BRACE_CLOSE)
-         && prev->GetParentType() == CT_CASE
+      if (  pc->Is(E_Token::CT_BREAK)
+         && prev->Is(E_Token::CT_BRACE_CLOSE)
+         && prev->GetParentType() == E_Token::CT_CASE
          && pc->GetPrev()->IsNewline()
          && prev->GetPrev()->IsNewline())
       {
@@ -1260,17 +1296,18 @@ static void move_case_return()
 
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNextNcNnl())
    {
-      if (  pc->Is(CT_RETURN)
-         && prev->Is(CT_BRACE_CLOSE)
-         && prev->GetParentType() == CT_CASE
+      if (  (  pc->Is(E_Token::CT_RETURN)
+            || pc->Is(E_Token::CT_CO_RETURN))
+         && prev->Is(E_Token::CT_BRACE_CLOSE)
+         && prev->GetParentType() == E_Token::CT_CASE
          && pc->GetPrev()->IsNewline()
          && prev->GetPrev()->IsNewline())
       {
          // Find the end of the return statement
-         while (pc->IsNot(CT_SEMICOLON))
+         while (pc->IsNot(E_Token::CT_SEMICOLON))
          {
-            if (  pc->Is(CT_CASE)
-               || pc->Is(CT_BRACE_CLOSE))
+            if (  pc->Is(E_Token::CT_CASE)
+               || pc->Is(E_Token::CT_BRACE_CLOSE))
             {
                // This may indicate a semicolon was missing in the code to format.
                // Avoid moving the return statement to prevent potential unwanted errors.
@@ -1287,7 +1324,7 @@ static void move_case_return()
             // Swap all lines between brace close and current token
             LOG_FMT(LMCB, "%s(%d): move line %zu before line %zu\n",
                     __func__, __LINE__, prev->GetOrigLine(), pc->GetOrigLine());
-            Chunk *curr = prev->GetNextNcNnl();
+            Chunk const *curr = prev->GetNextNcNnl();
 
             while (curr != pc)
             {
@@ -1309,7 +1346,7 @@ static Chunk *mod_case_brace_remove(Chunk *br_open)
 
    // Find the matching brace close
    Chunk *next     = br_open->GetNextNcNnl(E_Scope::PREPROC);
-   Chunk *br_close = br_open->GetNextType(CT_BRACE_CLOSE, br_open->GetLevel(), E_Scope::PREPROC);
+   Chunk *br_close = br_open->GetNextType(E_Token::CT_BRACE_CLOSE, br_open->GetLevel(), E_Scope::PREPROC);
 
    if (br_close->IsNullChunk())
    {
@@ -1317,14 +1354,15 @@ static Chunk *mod_case_brace_remove(Chunk *br_open)
       return(next);
    }
    // Make sure 'break', 'return', 'goto', 'case' or '}' is after the close brace
-   Chunk *pc = br_close->GetNextNcNnl(E_Scope::PREPROC);
+   Chunk const *pc = br_close->GetNextNcNnl(E_Scope::PREPROC);
 
    if (  pc->IsNullChunk()
-      || (  pc->IsNot(CT_BREAK)
-         && pc->IsNot(CT_RETURN)
-         && pc->IsNot(CT_CASE)
-         && pc->IsNot(CT_GOTO)
-         && pc->IsNot(CT_BRACE_CLOSE)))
+      || (  pc->IsNot(E_Token::CT_BREAK)
+         && pc->IsNot(E_Token::CT_RETURN)
+         && pc->IsNot(E_Token::CT_CO_RETURN)
+         && pc->IsNot(E_Token::CT_CASE)
+         && pc->IsNot(E_Token::CT_GOTO)
+         && pc->IsNot(E_Token::CT_BRACE_CLOSE)))
    {
       LOG_FMT(LMCB, "%s(%d):  - after '%s'\n",
               __func__, __LINE__, (pc->IsNullChunk()) ? "null chuck" : get_token_name(pc->GetType()));
@@ -1332,7 +1370,7 @@ static Chunk *mod_case_brace_remove(Chunk *br_open)
    }
 
    // scan to make sure there are no definitions at brace level between braces
-   for (Chunk *tmp_pc = br_open;
+   for (Chunk const *tmp_pc = br_open;
         tmp_pc != br_close;
         tmp_pc = tmp_pc->GetNextNcNnl(E_Scope::PREPROC))
    {
@@ -1340,7 +1378,7 @@ static Chunk *mod_case_brace_remove(Chunk *br_open)
          && tmp_pc->TestFlags(PCF_VAR_DEF))
       {
          LOG_FMT(LMCB, "%s(%d):  - vardef on line %zu: '%s'\n",
-                 __func__, __LINE__, tmp_pc->GetOrigLine(), pc->Text());
+                 __func__, __LINE__, tmp_pc->GetOrigLine(), pc->GetLogText());
          return(next);
       }
    }
@@ -1386,31 +1424,31 @@ static Chunk *mod_case_brace_add(Chunk *cl_colon)
    LOG_FMT(LMCB, "%s(%d): orig line %zu, orig col is %zu\n",
            __func__, __LINE__, cl_colon->GetOrigLine(), cl_colon->GetOrigCol());
 
-   Chunk *pc   = cl_colon;
-   Chunk *last = Chunk::NullChunkPtr;
+   Chunk       *pc   = cl_colon;
+   Chunk       *last = Chunk::NullChunkPtr;
    // look for the case token to the colon
-   Chunk *cas_ = cl_colon->GetPrevType(CT_CASE, cl_colon->GetLevel());
+   Chunk const *cas_ = cl_colon->GetPrevType(E_Token::CT_CASE, cl_colon->GetLevel());
    // look for the parent
-   Chunk *swit = cas_->GetParent();
+   Chunk const *swit = cas_->GetParent();
    // look for the opening brace of the switch
-   Chunk *open = swit->GetNextType(CT_BRACE_OPEN, swit->GetLevel());
+   Chunk const *open = swit->GetNextType(E_Token::CT_BRACE_OPEN, swit->GetLevel());
    // look for the closing brace of the switch
-   Chunk *close = open->GetClosingParen();
+   Chunk       *close = open->GetClosingParen();
 
    // find the end of the case-block
    pc = pc->GetNextNcNnl(E_Scope::PREPROC);
 
    while (pc->IsNotNullChunk())
    {
-      LOG_FMT(LMCB, "%s(%d): Text() is '%s', orig line %zu, orig col is %zu, pp level is %zu\n",
-              __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetPpLevel());
+      LOG_FMT(LMCB, "%s(%d): text is '%s', orig line %zu, orig col is %zu, pp level is %zu\n",
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetPpLevel());
 
       if (pc->GetLevel() == cl_colon->GetLevel())
       {
-         if (pc->Is(CT_CASE))
+         if (pc->Is(E_Token::CT_CASE))
          {
-            LOG_FMT(LMCB, "%s(%d): Text() is '%s', orig line %zu, orig col is %zu\n",
-                    __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+            LOG_FMT(LMCB, "%s(%d): text is '%s', orig line %zu, orig col is %zu\n",
+                    __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
             last = calculate_closing_brace_position(cl_colon, pc);
             break;
          }
@@ -1419,12 +1457,12 @@ static Chunk *mod_case_brace_add(Chunk *cl_colon)
       {
          if (pc == close)
          {
-            LOG_FMT(LMCB, "%s(%d): Text() is '%s', orig line %zu, orig col is %zu\n",
-                    __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+            LOG_FMT(LMCB, "%s(%d): text is '%s', orig line %zu, orig col is %zu\n",
+                    __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
             // end of switch is reached
             last = calculate_closing_brace_position(cl_colon, pc);
-            LOG_FMT(LMCB, "%s(%d): last->Text() is '%s', orig line %zu, orig col is %zu\n",
-                    __func__, __LINE__, last->Text(), last->GetOrigLine(), last->GetOrigCol());
+            LOG_FMT(LMCB, "%s(%d): last->text is '%s', orig line %zu, orig col is %zu\n",
+                    __func__, __LINE__, last->GetLogText(), last->GetOrigLine(), last->GetOrigCol());
             break;
          }
       }
@@ -1437,29 +1475,29 @@ static Chunk *mod_case_brace_add(Chunk *cl_colon)
       Chunk *next = cl_colon->GetNextNcNnl(E_Scope::PREPROC);
       return(next);
    }
-   LOG_FMT(LMCB, "%s(%d): last->Text() is '%s', orig line %zu, orig col is %zu\n",
-           __func__, __LINE__, last->Text(), last->GetOrigLine(), last->GetOrigCol());
+   LOG_FMT(LMCB, "%s(%d): last->text is '%s', orig line %zu, orig col is %zu\n",
+           __func__, __LINE__, last->GetLogText(), last->GetOrigLine(), last->GetOrigCol());
    LOG_FMT(LMCB, "%s(%d): adding braces after '%s' on line %zu\n",
-           __func__, __LINE__, cl_colon->Text(), cl_colon->GetOrigLine());
+           __func__, __LINE__, cl_colon->GetLogText(), cl_colon->GetOrigLine());
 
    Chunk chunk;
 
-   chunk.SetType(CT_BRACE_OPEN);
-   chunk.SetParentType(CT_CASE);
+   chunk.SetType(E_Token::CT_BRACE_OPEN);
+   chunk.SetParentType(E_Token::CT_CASE);
    chunk.SetOrigLine(cl_colon->GetOrigLine());
    chunk.SetOrigCol(cl_colon->GetOrigCol());
    chunk.SetLevel(cl_colon->GetLevel());
    chunk.SetPpLevel(cl_colon->GetPpLevel());
    chunk.SetBraceLevel(cl_colon->GetBraceLevel());
    chunk.SetFlags(pc->GetFlags() & PCF_COPY_FLAGS);
-   chunk.Str() = "{";
+   chunk.Text() = "{";
    Chunk *br_open = chunk.CopyAndAddAfter(cl_colon);
 
-   chunk.SetType(CT_BRACE_CLOSE);
+   chunk.SetType(E_Token::CT_BRACE_CLOSE);
    chunk.SetOrigLine(last->GetOrigLine());
    chunk.SetOrigCol(last->GetOrigCol());
-   chunk.Str() = "}";
-   Chunk *br_close = chunk.CopyAndAddAfter(last);
+   chunk.Text() = "}";
+   Chunk const *br_close = chunk.CopyAndAddAfter(last);
 
    for (pc = br_open->GetNext(E_Scope::PREPROC);
         pc != br_close;
@@ -1487,7 +1525,7 @@ static void mod_case_brace()
 
    while (pc->IsNotNullChunk())
    {
-      Chunk *next = pc->GetNextNcNnl(E_Scope::PREPROC);
+      Chunk const *next = pc->GetNextNcNnl(E_Scope::PREPROC);
 
       if (next->IsNullChunk())
       {
@@ -1496,17 +1534,17 @@ static void mod_case_brace()
       log_rule_B("mod_case_brace");
 
       if (  options::mod_case_brace() == IARF_REMOVE
-         && pc->Is(CT_BRACE_OPEN)
-         && pc->GetParentType() == CT_CASE)
+         && pc->Is(E_Token::CT_BRACE_OPEN)
+         && pc->GetParentType() == E_Token::CT_CASE)
       {
          log_rule_B("mod_case_brace - add");
          pc = mod_case_brace_remove(pc);
       }
       else if (  (options::mod_case_brace() & IARF_ADD)
-              && pc->Is(CT_CASE_COLON)
-              && next->IsNot(CT_BRACE_OPEN)
-              && next->IsNot(CT_BRACE_CLOSE)
-              && next->IsNot(CT_CASE))
+              && pc->Is(E_Token::CT_CASE_COLON)
+              && next->IsNot(E_Token::CT_BRACE_OPEN)
+              && next->IsNot(E_Token::CT_BRACE_CLOSE)
+              && next->IsNot(E_Token::CT_CASE))
       {
          log_rule_B("mod_case_brace - remove");
          pc = mod_case_brace_add(pc);
@@ -1538,7 +1576,7 @@ static void process_if_chain(Chunk *br_start)
    {
       LOG_CHUNK(LTOK, pc);
 
-      if (pc->Is(CT_BRACE_OPEN))
+      if (pc->Is(E_Token::CT_BRACE_OPEN))
       {
          const bool tmp = can_remove_braces(pc);
          LOG_FMT(LBRCH, "%s(%d): braces.size() is %zu, line is %zu, - can%s remove %s\n",
@@ -1583,7 +1621,7 @@ static void process_if_chain(Chunk *br_start)
       pc = br_close->GetNextNcNnl(E_Scope::PREPROC);
 
       if (  pc->IsNullChunk()
-         || pc->IsNot(CT_ELSE))
+         || pc->IsNot(E_Token::CT_ELSE))
       {
          break;
       }
@@ -1596,10 +1634,10 @@ static void process_if_chain(Chunk *br_start)
       }
       pc = pc->GetNextNcNnl(E_Scope::PREPROC);
 
-      if (pc->Is(CT_ELSEIF))
+      if (pc->Is(E_Token::CT_ELSEIF))
       {
-         while (  pc->IsNot(CT_VBRACE_OPEN)
-               && pc->IsNot(CT_BRACE_OPEN))
+         while (  pc->IsNot(E_Token::CT_VBRACE_OPEN)
+               && pc->IsNot(E_Token::CT_BRACE_OPEN))
          {
             pc = pc->GetNextNcNnl(E_Scope::PREPROC);
          }
@@ -1610,8 +1648,8 @@ static void process_if_chain(Chunk *br_start)
          break;
       }
 
-      if (  pc->IsNot(CT_BRACE_OPEN)
-         && pc->IsNot(CT_VBRACE_OPEN))
+      if (  pc->IsNot(E_Token::CT_BRACE_OPEN)
+         && pc->IsNot(E_Token::CT_VBRACE_OPEN))
       {
          break;
       }
@@ -1669,9 +1707,9 @@ static void process_if_chain(Chunk *br_start)
       {
          const auto brace = *itc;
 
-         if (  (  brace->Is(CT_BRACE_OPEN)
-               || brace->Is(CT_BRACE_CLOSE))
-            && (brace->GetParentType() != CT_BRACED_INIT_LIST)
+         if (  (  brace->Is(E_Token::CT_BRACE_OPEN)
+               || brace->Is(E_Token::CT_BRACE_CLOSE))
+            && (brace->GetParentType() != E_Token::CT_BRACED_INIT_LIST)
             && (multiline_block ? !paren_multiline_before_brace(brace) : true))
          {
             LOG_FMT(LBRCH, "%s(%d): brace orig line is %zu, orig col is %zu\n",
@@ -1695,7 +1733,7 @@ static void mod_full_brace_if_chain()
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
    {
       if (  pc->IsBraceOpen()
-         && pc->GetParentType() == CT_IF)
+         && pc->GetParentType() == E_Token::CT_IF)
       {
          process_if_chain(pc);
       }

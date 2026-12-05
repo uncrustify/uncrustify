@@ -193,6 +193,24 @@ sp_before_assign;
 extern Option<iarf_e>
 sp_after_assign;
 
+// Add or remove space around assignment operator '=', '+=', etc. inside the
+// control parens of a 'for' statement.
+//
+// Overrides sp_assign, sp_before_assign, sp_after_assign and sp_assign_default
+// when set to anything other than ignore.
+extern Option<iarf_e>
+sp_for_assign;
+
+// Add or remove space around operators '++', '--', '+=', etc. in the
+// increment expression of a 'for' statement (the third section, after the
+// second ';').
+//
+// Overrides sp_incdec, sp_assign, sp_for_assign, sp_before_assign,
+// sp_after_assign and sp_assign_default when set to anything other than
+// ignore.
+extern Option<iarf_e>
+sp_for_increment;
+
 // Add or remove space in 'enum {'.
 extern Option<iarf_e>
 sp_enum_brace; // = IARF_ADD
@@ -242,6 +260,21 @@ sp_bool;
 // Add or remove space around compare operator '<', '>', '==', etc.
 extern Option<iarf_e>
 sp_compare;
+
+// Add or remove space around compare operator '<', '>', '==', etc. inside the
+// control parens of a 'for' statement.
+//
+// Overrides sp_compare when set to anything other than ignore.
+extern Option<iarf_e>
+sp_for_compare;
+
+// Add or remove space around compare operator '<', '>', '==', etc. inside the
+// control parens of statements other than 'for' (i.e. 'while',
+// 'do { } while', 'if', 'switch', etc.).
+//
+// Overrides sp_compare when set to anything other than ignore.
+extern Option<iarf_e>
+sp_sparen_compare;
 
 // Add or remove space inside '(' and ')'.
 extern Option<iarf_e>
@@ -404,6 +437,14 @@ sp_before_byref_func;
 // parenthesis, as in 'char& (*)()'.
 extern Option<iarf_e>
 sp_byref_paren;
+
+// Add or remove space before a ref-qualifier '&' or '&&' on a member function.
+extern Option<iarf_e>
+sp_before_ref_qualifier;
+
+// Add or remove space after a ref-qualifier '&' or '&&' on a member function.
+extern Option<iarf_e>
+sp_after_ref_qualifier;
 
 // Add or remove space between type and word. In cases where total removal of
 // whitespace would be a syntax error, a value of 'remove' is treated the same
@@ -937,6 +978,21 @@ sp_func_class_paren;
 // and '()'.
 extern Option<iarf_e>
 sp_func_class_paren_empty;
+
+// Add or remove space between a C++17 deduction guide name and '('.
+// Falls back to sp_func_class_paren if set to ignore.
+extern Option<iarf_e>
+sp_deduction_guide_paren;
+
+// Add or remove space between a C++17 deduction guide name and '()' if empty.
+// Falls back to sp_func_class_paren_empty if set to ignore.
+extern Option<iarf_e>
+sp_deduction_guide_paren_empty;
+
+// Add or remove space around '->' in a C++17 deduction guide.
+// Falls back to sp_trailing_return if set to ignore.
+extern Option<iarf_e>
+sp_deduction_guide_arrow;
 
 // Add or remove space after 'return'.
 extern Option<iarf_e>
@@ -1945,6 +2001,11 @@ indent_min_vbrace_open;
 extern Option<bool>
 indent_vbrace_open_on_tabstop;
 
+// The number of columns to indent the body of an unbraced
+// if/for/while statement. If zero, use indent_columns.
+extern BoundedOption<unsigned, 0, 16>
+indent_unbraced_body; // = 0
+
 // How to indent after a brace followed by another token (not a newline).
 // true:  indent all contained lines to match the token
 // false: indent all contained lines to match the brace
@@ -2210,6 +2271,22 @@ nl_getset_brace;
 // Add or remove newline between 'for' and '{'.
 extern Option<iarf_e>
 nl_for_brace;
+
+// Add or remove newline before assignment operator '=', '+=', etc. inside
+// the control parens of a 'for' statement.
+extern Option<iarf_e>
+nl_for_assign;
+
+// Add or remove newline before compare operator '<', '>', '==', etc. inside
+// the control parens of a 'for' statement.
+extern Option<iarf_e>
+nl_for_compare;
+
+// Add or remove newline before operators '++', '--', '+=', etc. in the
+// increment expression of a 'for' statement (the third section, after the
+// second ';').
+extern Option<iarf_e>
+nl_for_increment;
 
 // Add or remove newline before the '{' of a 'catch' statement, as in
 // 'catch (decl) <here> {'.
@@ -3305,6 +3382,24 @@ align_number_right;
 extern Option<bool>
 align_keep_extra_space;
 
+// Maximum budget of empty lines to skip for all alignment spans.
+//  0: No budget (don't skip any empty lines) (default).
+// >0: Default budget of empty lines to skip between candidates.
+extern BoundedOption<unsigned, 0, 5000>
+global_span_num_empty_lines;
+
+// Maximum budget of preprocessor lines to skip for all alignment spans.
+//  0: No budget (don't skip any preprocessor lines) (default).
+// >0: Default budget of preprocessor lines to skip between candidates.
+extern BoundedOption<unsigned, 0, 5000>
+global_span_num_pp_lines;
+
+// Maximum budget of comment lines to skip for all alignment spans.
+//  0: No budget (don't skip any comment lines) (default).
+// >0: Default budget of comment lines to skip between candidates.
+extern BoundedOption<unsigned, 0, 5000>
+global_span_num_cmt_lines;
+
 // Whether to align variable definitions in prototypes and functions.
 extern Option<bool>
 align_func_params;
@@ -3314,6 +3409,27 @@ align_func_params;
 // 0: Don't align (default).
 extern BoundedOption<unsigned, 0, 16>
 align_func_params_span;
+
+// Maximum budget of empty lines to skip for align_func_params_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_func_params_span_num_empty_lines; // = -1
+
+// Maximum budget of preprocessor lines to skip for align_func_params_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_func_params_span_num_pp_lines; // = -1
+
+// Maximum budget of comment lines to skip for align_func_params_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_func_params_span_num_cmt_lines; // = -1
 
 // The threshold for aligning function parameter definitions.
 // Use a negative number for absolute thresholds.
@@ -3343,6 +3459,27 @@ align_constr_value_thresh;
 extern BoundedOption<unsigned, 0, 16>
 align_constr_value_gap;
 
+// Maximum budget of empty lines to skip for align_constr_value_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_constr_value_span_num_empty_lines; // = -1
+
+// Maximum budget of preprocessor lines to skip for align_constr_value_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_constr_value_span_num_pp_lines; // = -1
+
+// Maximum budget of comment lines to skip for align_constr_value_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_constr_value_span_num_cmt_lines; // = -1
+
 // Whether to align parameters in single-line functions that have the same
 // name. The function names must already be aligned with each other.
 extern Option<bool>
@@ -3361,6 +3498,27 @@ align_same_func_call_params_span;
 // 0: No limit (default).
 extern BoundedOption<signed, -1000, 5000>
 align_same_func_call_params_thresh;
+
+// Maximum budget of empty lines to skip for align_same_func_call_params_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_same_func_call_params_span_num_empty_lines; // = -1
+
+// Maximum budget of preprocessor lines to skip for align_same_func_call_params_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_same_func_call_params_span_num_pp_lines; // = -1
+
+// Maximum budget of comment lines to skip for align_same_func_call_params_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_same_func_call_params_span_num_cmt_lines; // = -1
 
 // The span for aligning variable definitions.
 //
@@ -3413,23 +3571,26 @@ align_var_def_attribute;
 extern Option<bool>
 align_var_def_inline;
 
-// Number of empty lines to ignore in span calculation for align_var_def_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_def_span_num_empty_lines;
+// Maximum budget of empty lines to skip for align_var_def_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_def_span_num_empty_lines; // = -1
 
-// Number of preprocessor directive lines to ignore in span calculation for align_var_def_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_def_span_num_pp_lines;
+// Maximum budget of preprocessor lines to skip for align_var_def_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_def_span_num_pp_lines; // = -1
 
-// Number of comment-only lines to ignore in span calculation for align_var_def_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_def_span_num_cmt_lines;
+// Maximum budget of comment lines to skip for align_var_def_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_def_span_num_cmt_lines; // = -1
 
 // The span for aligning on '=' in assignments.
 //
@@ -3450,23 +3611,26 @@ align_assign_func_proto_span;
 extern BoundedOption<signed, -1000, 5000>
 align_assign_thresh;
 
-// Number of empty lines to ignore in span calculation for align_assign_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_assign_span_num_empty_lines;
+// Maximum budget of empty lines to skip for align_assign_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_assign_span_num_empty_lines; // = -1
 
-// Number of preprocessor directive lines to ignore in span calculation for align_assign_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_assign_span_num_pp_lines;
+// Maximum budget of preprocessor lines to skip for align_assign_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_assign_span_num_pp_lines; // = -1
 
-// Number of comment-only lines to ignore in span calculation for align_assign_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_assign_span_num_cmt_lines;
+// Maximum budget of comment lines to skip for align_assign_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_assign_span_num_cmt_lines; // = -1
 
 // Whether to align on the left most assignment when multiple
 // definitions are found on the same line.
@@ -3486,6 +3650,27 @@ align_braced_init_list_span;
 // 0: No limit (default).
 extern BoundedOption<signed, -1000, 5000>
 align_braced_init_list_thresh;
+
+// Maximum budget of empty lines to skip for align_braced_init_list_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_braced_init_list_span_num_empty_lines; // = -1
+
+// Maximum budget of preprocessor lines to skip for align_braced_init_list_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_braced_init_list_span_num_pp_lines; // = -1
+
+// Maximum budget of comment lines to skip for align_braced_init_list_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_braced_init_list_span_num_cmt_lines; // = -1
 
 // How to apply align_assign_span to function declaration "assignments", i.e.
 // 'virtual void foo() = 0' or '~foo() = {default|delete}'.
@@ -3509,23 +3694,26 @@ align_enum_equ_span;
 extern BoundedOption<signed, -1000, 5000>
 align_enum_equ_thresh;
 
-// Number of empty lines to ignore in span calculation for align_enum_equ_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_enum_equ_span_num_empty_lines;
+// Maximum budget of empty lines to skip for align_enum_equ_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_enum_equ_span_num_empty_lines; // = -1
 
-// Number of preprocessor directive lines to ignore in span calculation for align_enum_equ_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_enum_equ_span_num_pp_lines;
+// Maximum budget of preprocessor lines to skip for align_enum_equ_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_enum_equ_span_num_pp_lines; // = -1
 
-// Number of comment-only lines to ignore in span calculation for align_enum_equ_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_enum_equ_span_num_cmt_lines;
+// Maximum budget of comment lines to skip for align_enum_equ_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_enum_equ_span_num_cmt_lines; // = -1
 
 // The span for aligning class member definitions.
 //
@@ -3533,23 +3721,26 @@ align_enum_equ_span_num_cmt_lines;
 extern BoundedOption<unsigned, 0, 5000>
 align_var_class_span;
 
-// Number of empty lines to ignore in span calculation for align_var_class_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_class_span_num_empty_lines;
+// Maximum budget of empty lines to skip for align_var_class_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_class_span_num_empty_lines; // = -1
 
-// Number of preprocessor directive lines to ignore in span calculation for align_var_class_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_class_span_num_pp_lines;
+// Maximum budget of preprocessor lines to skip for align_var_class_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_class_span_num_pp_lines; // = -1
 
-// Number of comment-only lines to ignore in span calculation for align_var_class_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_class_span_num_cmt_lines;
+// Maximum budget of comment lines to skip for align_var_class_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_class_span_num_cmt_lines; // = -1
 
 // The threshold for aligning class member definitions.
 // Use a negative number for absolute thresholds.
@@ -3568,23 +3759,26 @@ align_var_class_gap;
 extern BoundedOption<unsigned, 0, 5000>
 align_var_struct_span;
 
-// Number of empty lines to ignore in span calculation for align_var_struct_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_struct_span_num_empty_lines;
+// Maximum budget of empty lines to skip for align_var_struct_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_struct_span_num_empty_lines; // = -1
 
-// Number of preprocessor directive lines to ignore in span calculation for align_var_struct_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_struct_span_num_pp_lines;
+// Maximum budget of preprocessor lines to skip for align_var_struct_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_struct_span_num_pp_lines; // = -1
 
-// Number of comment-only lines to ignore in span calculation for align_var_struct_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_var_struct_span_num_cmt_lines;
+// Maximum budget of comment lines to skip for align_var_struct_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_var_struct_span_num_cmt_lines; // = -1
 
 // The threshold for aligning struct/union member definitions.
 // Use a negative number for absolute thresholds.
@@ -3608,6 +3802,27 @@ align_struct_init_span;
 // 0: Don't align (default).
 extern BoundedOption<unsigned, 0, 16>
 align_typedef_span;
+
+// Maximum budget of empty lines to skip for align_typedef_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_typedef_span_num_empty_lines; // = -1
+
+// Maximum budget of preprocessor lines to skip for align_typedef_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_typedef_span_num_pp_lines; // = -1
+
+// Maximum budget of comment lines to skip for align_typedef_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_typedef_span_num_cmt_lines; // = -1
 
 // The minimum space between the type and the synonym of a typedef.
 extern BoundedOption<unsigned, 0, 16>
@@ -3645,6 +3860,27 @@ align_typedef_amp_style;
 extern BoundedOption<unsigned, 0, 5000>
 align_right_cmt_span;
 
+// Maximum budget of empty lines to skip for align_right_cmt_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_right_cmt_span_num_empty_lines; // = -1
+
+// Maximum budget of preprocessor lines to skip for align_right_cmt_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_right_cmt_span_num_pp_lines; // = -1
+
+// Maximum budget of comment lines to skip for align_right_cmt_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_right_cmt_span_num_cmt_lines; // = -1
+
 // Minimum number of columns between preceding text and a trailing comment in
 // order for the comment to qualify for being aligned. Must be non-zero to have
 // an effect.
@@ -3668,6 +3904,19 @@ align_right_cmt_same_level;
 extern BoundedOption<unsigned, 0, 200>
 align_right_cmt_at_col;
 
+// How to align a Doxygen 'after member' comment ('//!<', '///<', '/*!<' or
+// '/**<') alone on its line, continuing the trailing comment above it.
+//
+// 0: Usual comment indentation rules (default).
+// 1: Align with the comment it continues.
+// 2: Indent at the brace level.
+//
+// With 1 and 2, continuation lines count neither in align_right_cmt_span nor
+// in its budgets.
+// See documentation/align-right-cmt-doxygen-cont.txt.
+extern BoundedOption<unsigned, 0, 2>
+align_right_cmt_doxygen_cont;
+
 // The span for aligning function prototypes.
 //
 // 0: Don't align (default).
@@ -3682,23 +3931,26 @@ align_func_proto_span;
 extern Option<bool>
 align_func_proto_span_ignore_cont_lines; // = false
 
-// Number of empty lines to ignore in span calculation for align_func_proto_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_func_proto_span_num_empty_lines;
+// Maximum budget of empty lines to skip for align_func_proto_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_func_proto_span_num_empty_lines; // = -1
 
-// Number of preprocessor directive lines to ignore in span calculation for align_func_proto_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_func_proto_span_num_pp_lines;
+// Maximum budget of preprocessor lines to skip for align_func_proto_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_func_proto_span_num_pp_lines; // = -1
 
-// Number of comment-only lines to ignore in span calculation for align_func_proto_span.
-//
-// 0: Don't skip any lines (default).
-extern BoundedOption<unsigned, 0, 5000>
-align_func_proto_span_num_cmt_lines;
+// Maximum budget of comment lines to skip for align_func_proto_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_func_proto_span_num_cmt_lines; // = -1
 
 // How to consider (or treat) the '*' in the alignment of function prototypes.
 //
@@ -3786,6 +4038,28 @@ align_pp_define_together;
 // >0: Number of lines (including comments) between blocks
 extern BoundedOption<unsigned, 0, 5000>
 align_pp_define_span;
+
+// Maximum budget of empty lines to skip for align_pp_define_span.
+//  -1: Use the global_span_num_empty_lines budget (default).
+//   0: No budget (don't skip any empty lines).
+//  >0: Skip up to this many empty lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_pp_define_span_num_empty_lines; // = -1
+
+// Maximum budget of preprocessor lines to skip for align_pp_define_span.
+//  -1: Use the global_span_num_pp_lines budget (default).
+//   0: No budget (don't skip any preprocessor lines).
+//  >0: Skip up to this many preprocessor lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_pp_define_span_num_pp_lines; // = -1
+
+// Maximum budget of comment lines to skip for align_pp_define_span.
+//  -1: Use the global_span_num_cmt_lines budget (default).
+//   0: No budget (don't skip any comment lines).
+//  >0: Skip up to this many comment lines between candidates.
+extern BoundedOption<signed, -1, 5000>
+align_pp_define_span_num_cmt_lines; // = -1
+
 
 // The minimum space between label and value of a preprocessor define.
 extern BoundedOption<unsigned, 0, 16>

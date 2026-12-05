@@ -12,7 +12,7 @@
 #include "mark_change.h"
 
 
-void newline_before_return(Chunk *start)
+void newline_before_return(Chunk const *start)
 {
    LOG_FUNC_ENTRY();
 
@@ -35,7 +35,7 @@ void newline_before_return(Chunk *start)
    // Trailing comments are considered part of the previous token, not the
    // return statement.  They are handled below.
    while (  pc->IsComment()
-         && pc->GetParentType() != CT_COMMENT_END)
+         && pc->GetParentType() != E_Token::CT_COMMENT_END)
    {
       pc = pc->GetPrev();
 
@@ -50,16 +50,16 @@ void newline_before_return(Chunk *start)
 
    // Peek over trailing comment of previous token
    if (  pc->IsComment()
-      && pc->GetParentType() == CT_COMMENT_END)
+      && pc->GetParentType() == E_Token::CT_COMMENT_END)
    {
       pc = pc->GetPrev();
    }
 
    // Don't add extra blanks after an opening brace or a case statement
    if (  pc->IsNullChunk()
-      || (  pc->Is(CT_BRACE_OPEN)
-         || pc->Is(CT_VBRACE_OPEN)
-         || pc->Is(CT_CASE_COLON)))
+      || (  pc->Is(E_Token::CT_BRACE_OPEN)
+         || pc->Is(E_Token::CT_VBRACE_OPEN)
+         || pc->Is(E_Token::CT_CASE_COLON)))
    {
       return;
    }
@@ -70,6 +70,6 @@ void newline_before_return(Chunk *start)
       nl->SetNlCount(nl->GetNlCount() + 1);
       MARK_CHANGE();
       LOG_FMT(LBLANK, "%s(%d): orig line is %zu, orig col is %zu, text is '%s', new line count is now %zu\n",
-              __func__, __LINE__, nl->GetOrigLine(), nl->GetOrigCol(), nl->Text(), nl->GetNlCount());
+              __func__, __LINE__, nl->GetOrigLine(), nl->GetOrigCol(), nl->GetLogText(), nl->GetNlCount());
    }
 } // newline_before_return

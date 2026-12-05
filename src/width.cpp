@@ -44,7 +44,7 @@ struct TokenPriority
 };
 
 
-static inline bool is_past_width(Chunk *pc);
+static inline bool is_past_width(Chunk const *pc);
 
 
 //! Split right after the chunk
@@ -121,14 +121,14 @@ static void split_bool_expr(Chunk *start);
 static void split_for_stmt(Chunk *start);
 
 
-static inline bool is_past_width(Chunk *pc)
+static inline bool is_past_width(Chunk const *pc)
 {
    // allow char to sit at last column by subtracting 1
-   size_t currCol    = pc->GetColumn() + pc->Len() - 1;
+   size_t currCol    = pc->GetColumnEnd() - 1;
    bool   past_width = currCol > options::code_width();
 
    LOG_FMT(LSPLIT, "%s(%d): orig line %zu, orig col %zu, curr col %zu, text '%s', past width %s\n",
-           __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), currCol, pc->Text(),
+           __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), currCol, pc->GetLogText(),
            past_width ? "YES" : "NO");
    return(past_width);
 }
@@ -137,7 +137,7 @@ static inline bool is_past_width(Chunk *pc)
 static void split_before_chunk(Chunk *pc)
 {
    LOG_FUNC_ENTRY();
-   LOG_FMT(LSPLIT, "%s(%d): Text() '%s'\n", __func__, __LINE__, pc->Text());
+   LOG_FMT(LSPLIT, "%s(%d): text '%s'\n", __func__, __LINE__, pc->GetLogText());
 
    Chunk *prev = pc->GetPrev();
 
@@ -152,15 +152,15 @@ static void split_before_chunk(Chunk *pc)
       // Mark open and close parens as continuation line chunks.
       // This will prevent an additional level and frame to be
       // added to the current frame stack (issue 3105).
-      if (  prev->Is(CT_PAREN_OPEN)
-         || prev->Is(CT_LPAREN_OPEN)
-         || prev->Is(CT_SPAREN_OPEN)
-         || prev->Is(CT_FPAREN_OPEN)
-         || prev->Is(CT_SQUARE_OPEN)
-         || prev->Is(CT_ANGLE_OPEN))
+      if (  prev->Is(E_Token::CT_PAREN_OPEN)
+         || prev->Is(E_Token::CT_LPAREN_OPEN)
+         || prev->Is(E_Token::CT_SPAREN_OPEN)
+         || prev->Is(E_Token::CT_FPAREN_OPEN)
+         || prev->Is(E_Token::CT_SQUARE_OPEN)
+         || prev->Is(E_Token::CT_ANGLE_OPEN))
       {
          LOG_FMT(LSPLIT, "%s(%d): set PCF_LINE_CONT for prev text '%s', orig line is %zu, orig col is %zu\n",
-                 __func__, __LINE__, prev->Text(), prev->GetOrigLine(), prev->GetOrigCol());
+                 __func__, __LINE__, prev->GetLogText(), prev->GetOrigLine(), prev->GetOrigCol());
 
          prev->SetFlagBits(PCF_CONT_LINE);
          Chunk *closing_paren = prev->GetClosingParen();
@@ -182,25 +182,26 @@ static void split_before_chunk(Chunk *pc)
 
 static TokenPriority pri_table[] =
 {
-   { CT_SEMICOLON,    1 },
-   { CT_COMMA,        2 },
-   { CT_BOOL,         3 },
-   { CT_COMPARE,      4 },
-   { CT_SHIFT,        5 },
-   { CT_ARITH,        6 },
-   { CT_CARET,        7 },
-   { CT_ASSIGN,       9 },
-   { CT_STRING,      10 },
-   { CT_FOR_COLON,   11 },
-   { CT_QUESTION,    20 }, // allow break in ? : for ls_code_width
-   { CT_COND_COLON,  20 },
-   { CT_FPAREN_OPEN, 21 }, // break after function open paren not followed by close paren
-   { CT_QUALIFIER,   25 },
-   { CT_CLASS,       25 },
-   { CT_STRUCT,      25 },
-   { CT_TYPE,        25 },
-   { CT_TYPENAME,    25 },
-   { CT_VOLATILE,    25 },
+   { E_Token::CT_SEMICOLON,    1 },
+   { E_Token::CT_COMMA,        2 },
+   { E_Token::CT_BOOL,         3 },
+   { E_Token::CT_COMPARE,      4 },
+   { E_Token::CT_SHIFT,        5 },
+   { E_Token::CT_ARITH,        6 },
+   { E_Token::CT_CARET,        7 },
+   { E_Token::CT_ASSIGN,       9 },
+   { E_Token::CT_STRING,      10 },
+   { E_Token::CT_FOR_COLON,   11 },
+   { E_Token::CT_QUESTION,    20 }, // allow break in ? : for ls_code_width
+   { E_Token::CT_COND_COLON,  20 },
+   { E_Token::CT_FPAREN_OPEN, 21 }, // break after function open paren not followed by close paren
+   { E_Token::CT_QUALIFIER,   25 },
+   { E_Token::CT_CLASS,       25 },
+   { E_Token::CT_STRUCT,      25 },
+   { E_Token::CT_TYPE,        25 },
+   { E_Token::CT_TYPENAME,    25 },
+   { E_Token::CT_VOLATILE,    25 },
+   { E_Token::CT_UNKNOWN,     99 },
 };
 
 
@@ -210,12 +211,12 @@ void do_code_width()
    LOG_FMT(LSPLIT, "%s(%d)\n", __func__, __LINE__);
 
    // If indent_continue is negative, we want to look for long lines splits,
-   // so raise CT_FPAREN_OPEN priority to get better results.
+   // so raise E_Token::CT_FPAREN_OPEN priority to get better results.
    if (options::indent_continue() < 0)
    {
       for (TokenPriority &token : pri_table)
       {
-         if (token.tok == CT_FPAREN_OPEN)
+         if (token.tok == E_Token::CT_FPAREN_OPEN)
          {
             token.pri = 8; // Before assignment priority
             break;
@@ -226,11 +227,11 @@ void do_code_width()
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
    {
       if (  !pc->IsCommentOrNewline()
-         && pc->IsNot(CT_SPACE)
+         && pc->IsNot(E_Token::CT_SPACE)
          && is_past_width(pc))
       {
-         if (  pc->Is(CT_VBRACE_CLOSE)  // don't break if a vbrace close
-            && pc->IsLastChunkOnLine()) // is the last chunk on its line
+         if (  pc->Is(E_Token::CT_VBRACE_CLOSE) // don't break if a vbrace close
+            && pc->IsLastChunkOnLine())         // is the last chunk on its line
          {
             continue;
          }
@@ -244,13 +245,13 @@ void do_code_width()
             // After the split, skip over the remainder of the line.
             Chunk *nextNl = pc->GetNextNl();
             LOG_FMT(LSPLIT, "%s(%d): orig line %zu, orig col %zu, text '%s' split\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
             pc = nextNl;
          }
          else
          {
             LOG_FMT(LSPLIT, "%s(%d): orig line %zu, orig col %zu, text '%s' not split\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
             break;
          }
       }
@@ -278,7 +279,7 @@ static void try_split_here(SplitEntry &ent, Chunk *pc)
 
    size_t pc_pri = get_split_pri(pc->GetType());
    LOG_FMT(LSPLIT, "%s(%d): text '%s', orig col %zu pc_pri %zu\n",
-           __func__, __LINE__, pc->Text(), pc->GetOrigCol(), pc_pri);
+           __func__, __LINE__, pc->GetLogText(), pc->GetOrigCol(), pc_pri);
 
    if (pc_pri == 0)
    {
@@ -286,11 +287,11 @@ static void try_split_here(SplitEntry &ent, Chunk *pc)
       return;
    }
    // Can't split after a newline
-   Chunk *prev = pc->GetPrev();
+   Chunk const *prev = pc->GetPrev();
 
    if (  prev->IsNullChunk()
       || (  prev->IsNewline()
-         && pc->IsNot(CT_STRING)))
+         && pc->IsNot(E_Token::CT_STRING)))
    {
       if (prev->IsNotNullChunk())
       {
@@ -301,11 +302,11 @@ static void try_split_here(SplitEntry &ent, Chunk *pc)
    }
 
    // Can't split a function without arguments
-   if (pc->Is(CT_FPAREN_OPEN))
+   if (pc->Is(E_Token::CT_FPAREN_OPEN))
    {
-      Chunk *next = pc->GetNext();
+      Chunk const *next = pc->GetNext();
 
-      if (next->Is(CT_FPAREN_CLOSE))
+      if (next->Is(E_Token::CT_FPAREN_CLOSE))
       {
          LOG_FMT(LSPLIT, "%s(%d): can't split a function without arguments, return\n", __func__, __LINE__);
          return;
@@ -313,11 +314,11 @@ static void try_split_here(SplitEntry &ent, Chunk *pc)
    }
 
    // Only split concatenated strings
-   if (pc->Is(CT_STRING))
+   if (pc->Is(E_Token::CT_STRING))
    {
-      Chunk *next = pc->GetNext();
+      Chunk const *next = pc->GetNext();
 
-      if (next->IsNot(CT_STRING))
+      if (next->IsNot(E_Token::CT_STRING))
       {
          LOG_FMT(LSPLIT, "%s(%d): only split concatenated strings, return\n", __func__, __LINE__);
          return;
@@ -335,9 +336,9 @@ static void try_split_here(SplitEntry &ent, Chunk *pc)
    // don't break after last term of a qualified type
    if (pc_pri == 25)
    {
-      Chunk *next = pc->GetNext();
+      Chunk const *next = pc->GetNext();
 
-      if (  next->IsNot(CT_WORD)
+      if (  next->IsNot(E_Token::CT_WORD)
          && (get_split_pri(next->GetType()) != 25))
       {
          LOG_FMT(LSPLIT, "%s(%d): don't break after last term of a qualified type, return\n", __func__, __LINE__);
@@ -351,16 +352,16 @@ static void try_split_here(SplitEntry &ent, Chunk *pc)
    {
       // comma has a higher priority than bool, but in case nl_bool_expr_hierarchical is turned on
       // we want to break on bool if it is less nested than comma, so here the priority inversion is handled
-      if (  pc->Is(CT_COMMA)
-         && ent.pc->Is(CT_BOOL)
+      if (  pc->Is(E_Token::CT_COMMA)
+         && ent.pc->Is(E_Token::CT_BOOL)
          && ent.pc->GetLevel() < pc->GetLevel())
       {
          LOG_FMT(LSPLIT, "%s(%d): don't break after comma if there is a bool on less nested level\n", __func__, __LINE__);
          return;
       }
 
-      if (  pc->Is(CT_BOOL)
-         && ent.pc->Is(CT_COMMA)
+      if (  pc->Is(E_Token::CT_BOOL)
+         && ent.pc->Is(E_Token::CT_COMMA)
          && ent.pc->GetLevel() > pc->GetLevel())
       {
          LOG_FMT(LSPLIT, "%s(%d): found possible split on bool, because comma is on more nested level\n",
@@ -372,7 +373,7 @@ static void try_split_here(SplitEntry &ent, Chunk *pc)
    if (  ent.pc->IsNullChunk()
       || pc_pri < ent.pri
       || (  pc_pri == ent.pri
-         && pc->IsNot(CT_FPAREN_OPEN)
+         && pc->IsNot(E_Token::CT_FPAREN_OPEN)
          && pc->GetLevel() < ent.pc->GetLevel()))
    {
       LOG_FMT(LSPLIT, "%s(%d): found possible split\n", __func__, __LINE__);
@@ -386,7 +387,7 @@ static bool split_line(Chunk *start)
 {
    LOG_FUNC_ENTRY();
    LOG_FMT(LSPLIT, "%s(%d): start text '%s', orig line %zu, orig col %zu, type %s\n",
-           __func__, __LINE__, start->Text(), start->GetOrigLine(), start->GetOrigCol(), get_token_name(start->GetType()));
+           __func__, __LINE__, start->GetLogText(), start->GetOrigLine(), start->GetOrigCol(), get_token_name(start->GetType()));
    LOG_FMT(LSPLIT, "   flags ");
    log_pcf_flags(LSPLIT, start->GetFlags());
    LOG_FMT(LSPLIT, "   parent type %s, (PCF_IN_FCN_DEF %s), (PCF_IN_FCN_CALL %s)\n",
@@ -424,7 +425,7 @@ static bool split_line(Chunk *start)
    }
    else if (  start->TestFlags(PCF_IN_FCN_DEF)
            || start->TestFlags(PCF_IN_FCN_CALL)
-           || start->GetParentType() == CT_FUNC_PROTO)            // Issue #1169
+           || start->GetParentType() == E_Token::CT_FUNC_PROTO)            // Issue #1169
    {
       /*
        * If this is in a function call or prototype, split on commas or right
@@ -457,18 +458,18 @@ static bool split_line(Chunk *start)
    LOG_FMT(LSPLIT, "%s(%d): try to find a split point\n", __func__, __LINE__);
    SplitEntry ent;
    ent.pc  = Chunk::NullChunkPtr;
-   ent.pri = CT_UNKNOWN;
+   ent.pri = get_split_pri(E_Token::CT_UNKNOWN);
 
-   Chunk *pc = start->GetPrev();
-   Chunk *prev;
+   Chunk       *pc = start->GetPrev();
+   Chunk const *prev;
 
    while (  pc->IsNotNullChunk()
          && !pc->IsNewline())
    {
       LOG_FMT(LSPLIT, "%s(%d): text '%s', orig line is %zu, orig col is %zu\n",
-              __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
 
-      if (pc->IsNot(CT_SPACE))
+      if (pc->IsNot(E_Token::CT_SPACE))
       {
          try_split_here(ent, pc);
 
@@ -487,14 +488,14 @@ static bool split_line(Chunk *start)
    if (ent.pc->IsNullChunk())
    {
       LOG_FMT(LSPLIT, "%s(%d):    TRY_SPLIT yielded NO SOLUTION for orig line %zu at '%s' [%s]\n",
-              __func__, __LINE__, start->GetOrigLine(), start->Text(), get_token_name(start->GetType()));
+              __func__, __LINE__, start->GetOrigLine(), start->GetLogText(), get_token_name(start->GetType()));
    }
    else
    {
       LOG_FMT(LSPLIT, "%s(%d):    TRY_SPLIT yielded '%s' [%s] on orig line %zu\n",
-              __func__, __LINE__, ent.pc->Text(), get_token_name(ent.pc->GetType()), ent.pc->GetOrigLine());
+              __func__, __LINE__, ent.pc->GetLogText(), get_token_name(ent.pc->GetType()), ent.pc->GetOrigLine());
       LOG_FMT(LSPLIT, "%s(%d): ent at '%s', orig col is %zu\n",
-              __func__, __LINE__, ent.pc->Text(), ent.pc->GetOrigCol());
+              __func__, __LINE__, ent.pc->GetLogText(), ent.pc->GetOrigCol());
    }
 
    // Break before the token instead of after it according to the pos_xxx rules
@@ -511,7 +512,7 @@ static bool split_line(Chunk *start)
       log_rule_B("pos_shift");
       log_rule_B("pos_bool");
 
-      if (ent.pc->Is(CT_BOOL))
+      if (ent.pc->Is(E_Token::CT_BOOL))
       {
          if (  options::nl_bool_expr_hierarchical()
             && (  options::pos_bool() == TP_LEAD
@@ -522,19 +523,19 @@ static bool split_line(Chunk *start)
          }
       }
 
-      if (  (  ent.pc->Is(CT_SHIFT)
+      if (  (  ent.pc->Is(E_Token::CT_SHIFT)
             && (options::pos_shift() & TP_LEAD))
-         || (  (  ent.pc->Is(CT_ARITH)
-               || ent.pc->Is(CT_CARET))
+         || (  (  ent.pc->Is(E_Token::CT_ARITH)
+               || ent.pc->Is(E_Token::CT_CARET))
             && (options::pos_arith() & TP_LEAD))
-         || (  ent.pc->Is(CT_ASSIGN)
+         || (  ent.pc->Is(E_Token::CT_ASSIGN)
             && (options::pos_assign() & TP_LEAD))
-         || (  ent.pc->Is(CT_COMPARE)
+         || (  ent.pc->Is(E_Token::CT_COMPARE)
             && (options::pos_compare() & TP_LEAD))
-         || (  (  ent.pc->Is(CT_COND_COLON)
-               || ent.pc->Is(CT_QUESTION))
+         || (  (  ent.pc->Is(E_Token::CT_COND_COLON)
+               || ent.pc->Is(E_Token::CT_QUESTION))
             && (options::pos_conditional() & TP_LEAD))
-         || (  ent.pc->Is(CT_BOOL)
+         || (  ent.pc->Is(E_Token::CT_BOOL)
             && (options::pos_bool() & TP_LEAD)))
       {
          pc = ent.pc;
@@ -544,30 +545,30 @@ static bool split_line(Chunk *start)
          pc = ent.pc->GetNext();
       }
       LOG_FMT(LSPLIT, "%s(%d): at '%s', orig col is %zu\n",
-              __func__, __LINE__, pc->Text(), pc->GetOrigCol());
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigCol());
    }
    bool move_forward = false;
 
    if (pc->IsNullChunk())
    {
       pc = start;
-      Chunk *next = pc->GetNext();
+      Chunk const *next = pc->GetNext();
 
       // On comma, close parenthesis/bracket/braces or semicolon, empty
       // parenthesis/brackets/braces pairs, skip after them since they
       // are small chunks and the split looks much better.
-      if (  pc->Is(CT_COMMA)
+      if (  pc->Is(E_Token::CT_COMMA)
          || pc->IsSemicolon()
          || pc->IsParenClose()
          || pc->IsBraceClose()
-         || pc->Is(CT_ANGLE_CLOSE)
-         || pc->Is(CT_SQUARE_CLOSE)
+         || pc->Is(E_Token::CT_ANGLE_CLOSE)
+         || pc->Is(E_Token::CT_SQUARE_CLOSE)
          || (  pc->IsParenOpen()
             && next->IsParenClose())
          || (  pc->IsBraceOpen()
             && next->IsBraceClose())
-         || (  pc->Is(CT_SQUARE_OPEN)
-            && next->Is(CT_SQUARE_CLOSE))
+         || (  pc->Is(E_Token::CT_SQUARE_OPEN)
+            && next->Is(E_Token::CT_SQUARE_CLOSE))
          || pc->Len() == 0)
       {
          LOG_FMT(LSPLIT, "Move forward past the chuck");
@@ -590,18 +591,18 @@ static bool split_line(Chunk *start)
       pc = pc->GetNext();
       Chunk *next = pc->GetNext();
 
-      while (  pc->Is(CT_COMMA)
+      while (  pc->Is(E_Token::CT_COMMA)
             || pc->IsSemicolon()
             || pc->IsParenClose()
             || pc->IsBraceClose()
-            || pc->Is(CT_ANGLE_CLOSE)
-            || pc->Is(CT_SQUARE_CLOSE)
+            || pc->Is(E_Token::CT_ANGLE_CLOSE)
+            || pc->Is(E_Token::CT_SQUARE_CLOSE)
             || (  pc->IsParenOpen()
                && next->IsParenClose())
             || (  pc->IsBraceOpen()
                && next->IsBraceClose())
-            || (  pc->Is(CT_SQUARE_OPEN)
-               && next->Is(CT_SQUARE_CLOSE)))
+            || (  pc->Is(E_Token::CT_SQUARE_OPEN)
+               && next->Is(E_Token::CT_SQUARE_CLOSE)))
       {
          pc   = next;
          next = pc->GetNext();
@@ -613,14 +614,9 @@ static bool split_line(Chunk *start)
       && !pc->IsNewline()
       && !prev->IsNewline())
    {
-      //int plen = (pc->Len() < 5) ? pc->Len() : 5;
-      //int slen = (start->Len() < 5) ? start->Len() : 5;
-      //LOG_FMT(LSPLIT, " '%.*s' [%s], started on token '%.*s' [%s]\n",
-      //        plen, pc->Text(), get_token_name(pc->GetType()),
-      //        slen, start->Text(), get_token_name(start->GetType()));
-      LOG_FMT(LSPLIT, "%s(%d): Text() '%s', type %s, started on token '%s', type %s\n",
-              __func__, __LINE__, pc->Text(), get_token_name(pc->GetType()),
-              start->Text(), get_token_name(start->GetType()));
+      LOG_FMT(LSPLIT, "%s(%d): text '%s', type %s, started on token '%s', type %s\n",
+              __func__, __LINE__, pc->GetLogText(), get_token_name(pc->GetType()),
+              start->GetLogText(), get_token_name(start->GetType()));
 
       split_before_chunk(pc);
    }
@@ -646,14 +642,14 @@ static void split_for_stmt(Chunk *start)
    size_t nl_cnt      = 0;
 
    LOG_FMT(LSPLIT, "%s: starting on %s, line %zu\n",
-           __func__, start->Text(), start->GetOrigLine());
+           __func__, start->GetLogText(), start->GetOrigLine());
 
    // Find the open paren so we know the level and count newlines
    Chunk *pc = start;
 
    while ((pc = pc->GetPrev())->IsNotNullChunk())
    {
-      if (pc->Is(CT_SPAREN_OPEN))
+      if (pc->Is(E_Token::CT_SPAREN_OPEN))
       {
          open_paren = pc;
          break;
@@ -676,8 +672,8 @@ static void split_for_stmt(Chunk *start)
 
    pc = start;
 
-   if (  pc->Is(CT_SEMICOLON)
-      && pc->GetParentType() == CT_FOR)
+   if (  pc->Is(E_Token::CT_SEMICOLON)
+      && pc->GetParentType() == E_Token::CT_FOR)
    {
       st[count++] = pc;
    }
@@ -688,8 +684,8 @@ static void split_for_stmt(Chunk *start)
          && pc->IsNotNullChunk()
          && pc->TestFlags(PCF_IN_SPAREN))
    {
-      if (  pc->Is(CT_SEMICOLON)
-         && pc->GetParentType() == CT_FOR)
+      if (  pc->Is(E_Token::CT_SEMICOLON)
+         && pc->GetParentType() == E_Token::CT_FOR)
       {
          st[count++] = pc;
       }
@@ -701,8 +697,8 @@ static void split_for_stmt(Chunk *start)
          && ((pc = pc->GetNext())->IsNotNullChunk())
          && pc->TestFlags(PCF_IN_SPAREN))
    {
-      if (  pc->Is(CT_SEMICOLON)
-         && pc->GetParentType() == CT_FOR)
+      if (  pc->Is(E_Token::CT_SEMICOLON)
+         && pc->GetParentType() == E_Token::CT_FOR)
       {
          st[count++] = pc;
       }
@@ -711,7 +707,7 @@ static void split_for_stmt(Chunk *start)
    while (--count >= 0)
    {
       // TODO: st[0] may be uninitialized here
-      LOG_FMT(LSPLIT, "%s(%d): split before %s\n", __func__, __LINE__, st[count]->Text());
+      LOG_FMT(LSPLIT, "%s(%d): split before %s\n", __func__, __LINE__, st[count]->GetLogText());
       split_before_chunk(st[count]->GetNext());
    }
 
@@ -725,7 +721,7 @@ static void split_for_stmt(Chunk *start)
 
    while ((pc = pc->GetNext()) != start)
    {
-      if (  pc->Is(CT_COMMA)
+      if (  pc->Is(E_Token::CT_COMMA)
          && (pc->GetLevel() == (open_paren->GetLevel() + 1)))
       {
          split_before_chunk(pc->GetNext());
@@ -741,7 +737,7 @@ static void split_for_stmt(Chunk *start)
 
    while ((pc = pc->GetNext()) != start)
    {
-      if (  pc->Is(CT_ASSIGN)
+      if (  pc->Is(E_Token::CT_ASSIGN)
          && (pc->GetLevel() == (open_paren->GetLevel() + 1)))
       {
          split_before_chunk(pc->GetNext());
@@ -759,7 +755,7 @@ static void split_for_stmt(Chunk *start)
 static void split_fcn_params_full(Chunk *start)
 {
    LOG_FUNC_ENTRY();
-   LOG_FMT(LSPLIT, "%s(%d): start at '%s'\n", __func__, __LINE__, start->Text());
+   LOG_FMT(LSPLIT, "%s(%d): start at '%s'\n", __func__, __LINE__, start->GetLogText());
 
    // Find the opening function parenthesis
    Chunk *fpo = start;
@@ -769,9 +765,9 @@ static void split_fcn_params_full(Chunk *start)
    while ((fpo = fpo->GetPrev())->IsNotNullChunk())
    {
       LOG_FMT(LSPLIT, "  %s(%d): %s, orig col is %zu, level is %zu\n",
-              __func__, __LINE__, fpo->Text(), fpo->GetOrigCol(), fpo->GetLevel());
+              __func__, __LINE__, fpo->GetLogText(), fpo->GetOrigCol(), fpo->GetLevel());
 
-      if (  fpo->Is(CT_FPAREN_OPEN)
+      if (  fpo->Is(E_Token::CT_FPAREN_OPEN)
          && (fpo->GetLevel() == start->GetLevel() - 1))
       {
          LOG_FMT(LSPLIT, "  %s(%d): found open paren\n", __func__, __LINE__);
@@ -779,7 +775,7 @@ static void split_fcn_params_full(Chunk *start)
       }
    }
    // Now break after every comma
-   Chunk *pc = fpo->GetNextNcNnl();
+   Chunk const *pc = fpo->GetNextNcNnl();
 
    while (pc->IsNotNullChunk())
    {
@@ -789,7 +785,7 @@ static void split_fcn_params_full(Chunk *start)
       }
 
       if (  (pc->GetLevel() == (fpo->GetLevel() + 1))
-         && pc->Is(CT_COMMA))
+         && pc->Is(E_Token::CT_COMMA))
       {
          split_before_chunk(pc->GetNext());
       }
@@ -801,14 +797,14 @@ static void split_fcn_params_full(Chunk *start)
 void split_bool_expr(Chunk *start)
 {
    LOG_FUNC_ENTRY();
-   LOG_FMT(LSPLIT, "%s(%d): start at '%s'\n", __func__, __LINE__, start->Text());
-   bool   lead = options::pos_bool() & TP_LEAD ? true : false;
+   LOG_FMT(LSPLIT, "%s(%d): start at '%s'\n", __func__, __LINE__, start->GetLogText());
+   bool        lead = options::pos_bool() & TP_LEAD ? true : false;
 
-   Chunk  *pc                 = start;
-   Chunk  *last_operator_bool = pc;
-   Chunk  *return_statement   = Chunk::NullChunkPtr;
+   Chunk       *pc                 = start;
+   Chunk       *last_operator_bool = pc;
+   Chunk const *return_statement   = Chunk::NullChunkPtr;
 
-   size_t top_level = start->GetLevel();
+   size_t      top_level = start->GetLevel();
 
    LOG_FMT(LSPLIT, "  %s(%d): search for boolean operators\n", __func__, __LINE__);
 
@@ -817,9 +813,9 @@ void split_bool_expr(Chunk *start)
          && !pc->IsNewline())
    {
       LOG_FMT(LSPLIT, "  %s(%d): %s, orig col is %zu, level is %zu\n",
-              __func__, __LINE__, pc->Text(), pc->GetOrigCol(), pc->GetLevel());
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigCol(), pc->GetLevel());
 
-      if (pc->Is(CT_BOOL))
+      if (pc->Is(E_Token::CT_BOOL))
       {
          last_operator_bool = pc;
       }
@@ -830,7 +826,7 @@ void split_bool_expr(Chunk *start)
    do
    {
       // in case this operator is preceded/succeeded by newline, it is already broken on it, skip it
-      if (pc->Is(CT_BOOL))
+      if (pc->Is(E_Token::CT_BOOL))
       {
          bool already_broken = lead ? pc->GetPrev()->IsNewline() : pc->GetNext()->IsNewline();
 
@@ -840,7 +836,8 @@ void split_bool_expr(Chunk *start)
          }
       }
 
-      if (pc->Is(CT_RETURN))
+      if (  pc->Is(E_Token::CT_RETURN)
+         || pc->Is(E_Token::CT_CO_RETURN))
       {
          return_statement = pc;
       }
@@ -852,7 +849,7 @@ void split_bool_expr(Chunk *start)
 
    do
    {
-      if (  pc->Is(CT_BOOL)
+      if (  pc->Is(E_Token::CT_BOOL)
          && pc->GetLevel() == top_level)
       {
          // in case of TP_TRAIL_BREAK and last operator is already at the end of line, skip it
@@ -876,7 +873,7 @@ void split_bool_expr(Chunk *start)
          {
             split_line(pc->GetPrev());
          }
-         Chunk *nextNewLine = split_point->GetNextNl();
+         Chunk const *nextNewLine = split_point->GetNextNl();
 
          // split following line if too long
          if (is_past_width(nextNewLine->GetPrev()))
@@ -892,7 +889,7 @@ void split_bool_expr(Chunk *start)
 static void split_template(Chunk *start)
 {
    LOG_FUNC_ENTRY();
-   LOG_FMT(LSPLIT, "  %s(%d): start %s\n", __func__, __LINE__, start->Text());
+   LOG_FMT(LSPLIT, "  %s(%d): start %s\n", __func__, __LINE__, start->GetLogText());
    LOG_FMT(LSPLIT, "  %s(%d): back up until the prev is a comma\n", __func__, __LINE__);
 
    // back up until the prev is a comma
@@ -900,10 +897,10 @@ static void split_template(Chunk *start)
 
    while ((prev = prev->GetPrev())->IsNotNullChunk())
    {
-      LOG_FMT(LSPLIT, "  %s(%d): prev '%s'\n", __func__, __LINE__, prev->Text());
+      LOG_FMT(LSPLIT, "  %s(%d): prev '%s'\n", __func__, __LINE__, prev->GetLogText());
 
       if (  prev->IsNewline()
-         || prev->Is(CT_COMMA))
+         || prev->Is(E_Token::CT_COMMA))
       {
          break;
       }

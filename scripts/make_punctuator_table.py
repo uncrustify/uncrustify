@@ -25,10 +25,15 @@ def scan_file(file_path):
             if idx > 0:
                 cur_token = line[25:idx].strip()
                 token_idx = 0
+        elif line.lstrip().startswith('//'):
+            continue
+        elif line.startswith('};'):
+            cur_token = ''
+            token_idx = 0
         else:
             if len(cur_token) > 0:
                 idx1 = line.find('{')
-                idx2 = line.find('CT_')
+                idx2 = line.find('E_Token::CT_')
                 if idx1 >= 0 and idx2 > idx1:
                     tok = line[idx1 + 1:idx2].strip()
                     if tok.startswith('R"'):

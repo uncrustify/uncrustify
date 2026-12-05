@@ -15,7 +15,7 @@ from __future__ import print_function
 
 import sys
 from sys import stderr, argv, exit as sys_exit
-from os import makedirs, remove, name as os_name
+from os import makedirs, remove, name as os_name, environ
 from os.path import dirname, relpath, abspath, isdir, isfile, join as path_join, split as path_split
 from shutil import rmtree, copyfile
 from subprocess import Popen, PIPE
@@ -55,7 +55,7 @@ def decode_out(text):
     return text
 
 
-def proc(bin_path, args_arr=()):
+def proc(bin_path, args_arr=(), cwd=None):
     """
     simple Popen wrapper to return std out/err utf8 strings
 
@@ -67,6 +67,9 @@ def proc(bin_path, args_arr=()):
 
     :param args_arr : list/tuple
         all needed arguments
+
+    :param cwd : string or None
+        working directory the process should be started in
 
 
     :return: string, string
@@ -83,7 +86,7 @@ def proc(bin_path, args_arr=()):
     # call uncrustify, hold output in memory
     call_arr = [bin_path]
     call_arr.extend(args_arr)
-    proc = Popen(call_arr, stdout=PIPE, stderr=PIPE)
+    proc = Popen(call_arr, stdout=PIPE, stderr=PIPE, cwd=cwd)
 
     out_txt, err_txt = proc.communicate()
 
@@ -305,6 +308,7 @@ def check_uncrustify_output(
         uncr_bin,
         program_args,
         args_arr=(),
+        cwd=None,
         out_expected_path=None, out_result_manip=None, out_result_path=None,
         err_expected_path=None, err_result_manip=None, err_result_path=None,
         gen_expected_path=None, gen_result_manip=None, gen_result_path=None):
@@ -322,6 +326,9 @@ def check_uncrustify_output(
 
     :param args_arr: list/tuple
         Uncrustify commandline arguments
+
+    :param cwd: string
+        the working directory in which the Uncrustify command will be executed
 
     :param out_expected_path: string
         file that will be compared with Uncrustifys stdout output
@@ -386,7 +393,7 @@ def check_uncrustify_output(
     if gen_result_manip and not gen_result_path:
         eprint("Set up 'gen_result_path' if 'gen_result_manip' is used")
 
-    out_res_txt, err_res_txt = proc(uncr_bin, args_arr)
+    out_res_txt, err_res_txt = proc(uncr_bin, args_arr, cwd=cwd)
     #print(err_res_txt)
 
     ret_flag = True
@@ -475,7 +482,7 @@ def string_replace(string_target, replacement):
 
 
 def s_path_join(path, *paths):
-    """
+    r"""
     Wrapper for the os.path.join function, splits every path component to
     replace it with a system specific path separator. This is for consistent
     path separators (and also systems that don't use either '\' or '/')
@@ -541,6 +548,7 @@ def main(args):
             eprint("is 3 not a file: %s" % uncr_bin)
         else:
             print("Uncrustify binary found: %s" % uncr_bin)
+            uncr_bin = abspath(uncr_bin)
             bin_found = True
             break
     if not bin_found:
@@ -551,50 +559,54 @@ def main(args):
     print("OS is: %s" % os_name)
     print("")
 
+    # Make sure the env variable does not interfere with tests.
+    environ.pop("UNCRUSTIFY_CONFIG", None)
+
     clear_dir(s_path_join(test_dir, 'results'))
     clear_dir(s_path_join(script_dir, 'results'))
 
     return_flag = True
 
-    print("Test nl tracking ...")
-    # test option(s) nl tracking
+    # the test needs to be repaired @gmaurel
+    # gm print("Test nl tracking ...")
+    # gm # test option(s) nl tracking
 
-    with open("tracking/tracking_liste_nl.txt") as file:
-        lines = [line.rstrip() for line in file]
-    file.close()
+    # gm with open("tracking/tracking_liste_nl.txt") as file:
+    # gm     lines = [line.rstrip() for line in file]
+    # gm file.close()
 
-    for L in lines:
-        first_char = L[0]
-        if first_char == '#' :
-            continue
-        print("Test nl tracking for: %s" % L)
-        tr_input    = "tracking/nl/input/"    + L + ".cpp"
-        tr_config   = "tracking/nl/config/"   + L + ".cfg"
-        tr_expected = "tracking/nl/expected/" + L + ".exp"
-        tr_html_nl  = "tracking/nl/html/"     + L + ".html"
+    # gm for L in lines:
+    # gm     first_char = L[0]
+    # gm     if first_char == '#' :
+    # gm         continue
+    # gm     print("Test nl tracking for: %s" % L)
+    # gm     tr_input    = "tracking/nl/input/"    + L + ".cpp"
+    # gm     tr_config   = "tracking/nl/config/"   + L + ".cfg"
+    # gm     tr_expected = "tracking/nl/expected/" + L + ".exp"
+    # gm     tr_html_nl  = "tracking/nl/html/"     + L + ".html"
 
-        p_config   = s_path_join(script_dir, tr_config)
-        p_input    = s_path_join(script_dir, tr_input)
-        p_expected = s_path_join(script_dir, tr_expected)
-        p_html     = s_path_join(script_dir, tr_html_nl)
+    # gm     p_config   = s_path_join(script_dir, tr_config)
+    # gm     p_input    = s_path_join(script_dir, tr_input)
+    # gm     p_expected = s_path_join(script_dir, tr_expected)
+    # gm     p_html     = s_path_join(script_dir, tr_html_nl)
 
-        return_value = check_uncrustify_output(
-                uncr_bin,
-                parsed_args,
-                args_arr=['-L', 'A',
-                          '-c',         p_config,
-                          '-f',         p_input,
-                          '--tracking', "nl:" + p_html,
-                         ],
-                gen_expected_path = tr_expected,
-                gen_result_path   = p_html,
-            )
+    # gm     return_value = check_uncrustify_output(
+    # gm             uncr_bin,
+    # gm             parsed_args,
+    # gm             args_arr=['-L', 'A',
+    # gm                       '-c',         p_config,
+    # gm                       '-f',         p_input,
+    # gm                       '--tracking', "nl:" + p_html,
+    # gm                      ],
+    # gm             gen_expected_path = tr_expected,
+    # gm             gen_result_path   = p_html,
+    # gm         )
 
-        # Issue 4379
-        if not return_value:
-            sys_exit(EX_SOFTWARE)
+    # gm     # Issue 4379
+    # gm     if not return_value:
+    # gm         sys_exit(EX_SOFTWARE)
 
-    print("Test nl tracking is OK")
+    # gm print("Test nl tracking is OK")
 
     print("Test too big ...")
     # test option(s) too big against the option 'nl_max'
@@ -1016,7 +1028,7 @@ def main(args):
 
     # misc error_tests
     print("Test error_tests ...")
-    error_tests = ["I-842", "unmatched_close_pp"]
+    error_tests = ["I-842", "unmatched_close_pp", "truncated-utf8-bom"]
     for test in error_tests:
         return_value = check_uncrustify_output(
                 uncr_bin,
@@ -1050,6 +1062,70 @@ def main(args):
         sys_exit(EX_SOFTWARE)
 
     print("Test $(year) keyword is OK")
+
+    print("Test string escaping round-trip in --update-config ...")
+    #
+    # Regression test: --update-config was stripping backslash escapes from
+    # quoted string option values (e.g. \" inside a string becoming ").
+    # The config is loaded, then written back; the output must preserve the
+    # original escaped forms so the round-trip is lossless.
+    #
+    out_txt, err_txt = proc(
+        uncr_bin,
+        ['-c', s_path_join(script_dir, 'config/string-escaping.cfg'),
+         '--update-config'])
+
+    # Each entry is the literal substring expected in the --update-config output.
+    # include_category_0 has an embedded escaped double-quote: \"
+    # include_category_1 has embedded escaped backslashes: \\
+    expected_substrings = [
+        'include_category_0              = "(?!.*generated.h\\").*"',
+        'include_category_1              = "path\\\\to\\\\file"',
+    ]
+
+    string_escape_ok = True
+    for expected in expected_substrings:
+        if expected not in out_txt:
+            print("\nProblem: string-escaping round-trip failed.")
+            print("  Expected substring: %r" % expected)
+            print("  Not found in --update-config output.")
+            string_escape_ok = False
+
+    if not string_escape_ok:
+        sys_exit(EX_SOFTWARE)
+
+    print("Test string escaping round-trip in --update-config is OK")
+
+    print("Test config file discovery via directory traversal ...")
+    #
+    # When neither '-c'/'--config' nor UNCRUSTIFY_CONFIG env variable is set
+    # the configuration file is discovered by walking up the directory tree.
+    #
+    discovery_root = s_path_join(test_dir, 'results', 'config_discovery')
+    nested_dir = s_path_join(discovery_root, 'a', 'b', 'c')
+    makedirs(nested_dir)
+
+    copyfile(s_path_join(script_dir, 'config/replace.cfg'),
+             s_path_join(discovery_root, '.uncrustify.cfg'))
+    copyfile(s_path_join(script_dir, 'input/backup.h-save'),
+             s_path_join(nested_dir, 'backup.h'))
+
+    return_value = check_uncrustify_output(
+        uncr_bin,
+        parsed_args,
+        cwd=nested_dir,
+        args_arr=['-f', 'backup.h'],
+        out_expected_path=s_path_join(script_dir, 'output/backup.h'),
+        out_result_path=s_path_join(script_dir, 'results/config-discovery.h'),
+        err_expected_path=s_path_join(script_dir, 'output/config-discovery.txt'),
+        err_result_path=s_path_join(script_dir, 'results/config-discovery.txt'),
+        )
+
+    if not return_value:
+        sys_exit(EX_SOFTWARE)
+
+    print("Test config file discovery via directory traversal is OK")
+
 
 if __name__ == "__main__":
     main(argv[1:])

@@ -10,6 +10,7 @@
 #include "chunk.h"
 #include "log_rules.h"
 #include "newlines/do_it_newlines_func_pre_blank_lines.h"
+#include "tokenizer/combine_skip.h"
 
 
 using namespace uncrustify;
@@ -25,7 +26,7 @@ constexpr static auto LCURRENT = LNEWLINE;
  * Doesn't do anything if open brace before it
  * "code\n\ncomment\nif (...)" or "code\ncomment\nif (...)"
  */
-void newlines_func_pre_blank_lines(Chunk *start, E_Token start_type)
+void newlines_func_pre_blank_lines(Chunk const *start, E_Token start_type)
 {
    LOG_FUNC_ENTRY();
 
@@ -35,13 +36,13 @@ void newlines_func_pre_blank_lines(Chunk *start, E_Token start_type)
    log_rule_B("nl_before_func_body_proto");
 
    if (  start->IsNullChunk()
-      || (  (  start_type != CT_FUNC_CLASS_DEF
+      || (  (  start_type != E_Token::CT_FUNC_CLASS_DEF
             || options::nl_before_func_class_def() == 0)
-         && (  start_type != CT_FUNC_CLASS_PROTO
+         && (  start_type != E_Token::CT_FUNC_CLASS_PROTO
             || options::nl_before_func_class_proto() == 0)
-         && (  start_type != CT_FUNC_DEF
+         && (  start_type != E_Token::CT_FUNC_DEF
             || options::nl_before_func_body_def() == 0)
-         && (  start_type != CT_FUNC_PROTO
+         && (  start_type != E_Token::CT_FUNC_PROTO
             || options::nl_before_func_body_proto() == 0)))
    {
       return;
@@ -49,7 +50,7 @@ void newlines_func_pre_blank_lines(Chunk *start, E_Token start_type)
    LOG_FMT(LNLFUNCT, "%s(%d):    set blank line(s): for <NL> at line %zu, column %zu, start_type is %s\n",
            __func__, __LINE__, start->GetOrigLine(), start->GetOrigCol(), get_token_name(start_type));
    LOG_FMT(LNLFUNCT, "%s(%d): BEGIN set blank line(s) for '%s' at line %zu\n",
-           __func__, __LINE__, start->Text(), start->GetOrigLine());
+           __func__, __LINE__, start->GetLogText(), start->GetOrigLine());
    /*
     * look backwards until we find:
     *   - open brace (don't add or remove)
@@ -57,15 +58,15 @@ void newlines_func_pre_blank_lines(Chunk *start, E_Token start_type)
     *   - a destructor
     *   - something else (don't remove)
     */
-   Chunk  *pc           = Chunk::NullChunkPtr;
-   Chunk  *last_nl      = Chunk::NullChunkPtr;
-   Chunk  *last_comment = Chunk::NullChunkPtr;
-   size_t first_line    = start->GetOrigLine();
+   Chunk       *pc           = Chunk::NullChunkPtr;
+   Chunk       *last_nl      = Chunk::NullChunkPtr;
+   Chunk const *last_comment = Chunk::NullChunkPtr;
+   size_t      first_line    = start->GetOrigLine();
 
    for (pc = start->GetPrev(); pc->IsNotNullChunk(); pc = pc->GetPrev())
    {
-      LOG_FMT(LNLFUNCT, "%s(%d): orig line is %zu, orig col is %zu, type is %s, Text() is '%s', new line count is %zu\n",
-              __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->Text(), pc->GetNlCount());
+      LOG_FMT(LNLFUNCT, "%s(%d): orig line is %zu, orig col is %zu, type is %s, text is '%s', new line count is %zu\n",
+              __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->GetLogText(), pc->GetNlCount());
 
       if (pc->IsNewline())
       {
@@ -99,9 +100,9 @@ void newlines_func_pre_blank_lines(Chunk *start, E_Token start_type)
 
          if (  (  pc->GetOrigLine() < first_line
                && ((first_line - pc->GetOrigLine()
-                    - (pc->Is(CT_COMMENT_MULTI) ? pc->GetNlCount() : 0))) < 2)
+                    - (pc->Is(E_Token::CT_COMMENT_MULTI) ? pc->GetNlCount() : 0))) < 2)
             || (  last_comment->IsNotNullChunk()
-               && pc->Is(CT_COMMENT_CPP)          // combine only cpp comments
+               && pc->Is(E_Token::CT_COMMENT_CPP) // combine only cpp comments
                && last_comment->Is(pc->GetType()) // don't mix comment types
                && last_comment->GetOrigLine() > pc->GetOrigLine()
                && (last_comment->GetOrigLine() - pc->GetOrigLine()) < 2))
@@ -114,24 +115,35 @@ void newlines_func_pre_blank_lines(Chunk *start, E_Token start_type)
                  __func__, __LINE__, break_now ? "TRUE" : "FALSE");
          continue;
       }
-      else if (  pc->Is(CT_DESTRUCTOR)
-              || pc->Is(CT_TYPE)
-              || pc->Is(CT_TEMPLATE)
-              || pc->Is(CT_QUALIFIER)
-              || pc->Is(CT_PTR_TYPE)
-              || pc->Is(CT_BYREF)                  // Issue #2163
-              || pc->Is(CT_DC_MEMBER)
-              || pc->Is(CT_EXTERN)
-              || (  pc->Is(CT_STRING)
-                 && pc->GetParentType() == CT_EXTERN))
+      else if (  pc->Is(E_Token::CT_DESTRUCTOR)
+              || pc->Is(E_Token::CT_TYPE)
+              || pc->Is(E_Token::CT_TEMPLATE)
+              || pc->Is(E_Token::CT_QUALIFIER)
+              || pc->Is(E_Token::CT_PTR_TYPE)
+              || pc->Is(E_Token::CT_BYREF)                  // Issue #2163
+              || pc->Is(E_Token::CT_DC_MEMBER)
+              || pc->Is(E_Token::CT_EXTERN)
+              || pc->Is(E_Token::CT_FRIEND)
+              || (  pc->Is(E_Token::CT_STRING)
+                 && pc->GetParentType() == E_Token::CT_EXTERN))
       {
          LOG_FMT(LNLFUNCT, "%s(%d): first_line set to %zu\n",
                  __func__, __LINE__, pc->GetOrigLine());
          first_line = pc->GetOrigLine();
          continue;
       }
-      else if (  pc->Is(CT_ANGLE_CLOSE)
-              && pc->GetParentType() == CT_TEMPLATE)
+      else if (skip_attr_prefix(skip_attr_prefix_prev(pc)) != skip_attr_prefix_prev(pc))
+      {
+         // Issue #4777: step back over '[[...]]', '__attribute__((...))',
+         // '__declspec(...)' and 'alignas(...)' to the start of the declaration
+         pc         = skip_attr_prefix_prev(pc);
+         first_line = pc->GetOrigLine();
+         LOG_FMT(LNLFUNCT, "%s(%d): first_line set to %zu\n",
+                 __func__, __LINE__, first_line);
+         continue;
+      }
+      else if (  pc->Is(E_Token::CT_ANGLE_CLOSE)
+              && pc->GetParentType() == E_Token::CT_TEMPLATE)
       {
          LOG_FMT(LNLFUNCT, "%s(%d):\n", __func__, __LINE__);
          // skip template stuff to add newlines before it

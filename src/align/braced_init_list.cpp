@@ -7,6 +7,7 @@
 
 #include "align/braced_init_list.h"
 
+#include "align/span_num_resolve.h"
 #include "align/stack.h"
 #include "log_rules.h"
 
@@ -34,6 +35,16 @@ Chunk *align_braced_init_list(Chunk *first, size_t span, size_t thresh, size_t *
    LOG_FMT(LALASS, "%s(%d): [my_level is %zu]: start checking with '%s', on orig line %zu, span is %zu, thresh is %zu\n",
            __func__, __LINE__, my_level, first->ElidedText(copy), first->GetOrigLine(), span, thresh);
 
+   // Set up the line-skip budget for empty/PP/comment lines
+   log_rule_B("align_braced_init_list_span_num_empty_lines");
+   log_rule_B("align_braced_init_list_span_num_pp_lines");
+   log_rule_B("align_braced_init_list_span_num_cmt_lines");
+   const LineSkipConfig skip_cfg = resolve_span_num_config(
+      options::align_braced_init_list_span_num_empty_lines(),
+      options::align_braced_init_list_span_num_pp_lines(),
+      options::align_braced_init_list_span_num_cmt_lines());
+   LineSkipConfig skip_budget = skip_cfg;
+
    // If we are aligning on a tabstop, we shouldn't right-align
 
    AlignStack vdas;  // variable def assigns
@@ -48,13 +59,13 @@ Chunk *align_braced_init_list(Chunk *first, size_t span, size_t thresh, size_t *
 
    while (pc->IsNotNullChunk())
    {
-      LOG_FMT(LALASS, "%s(%d): orig line is %zu, check pc->Text() is '%s', type is %s, parent type is %s\n",
+      LOG_FMT(LALASS, "%s(%d): orig line is %zu, check text is '%s', type is %s, parent type is %s\n",
               __func__, __LINE__, pc->GetOrigLine(), pc->ElidedText(copy), get_token_name(pc->GetType()), get_token_name(pc->GetParentType()));
 
       // Don't check inside SPAREN, PAREN or SQUARE groups
-      if (  pc->Is(CT_SPAREN_OPEN)
-         || pc->Is(CT_SQUARE_OPEN)
-         || pc->Is(CT_PAREN_OPEN))
+      if (  pc->Is(E_Token::CT_SPAREN_OPEN)
+         || pc->Is(E_Token::CT_SQUARE_OPEN)
+         || pc->Is(E_Token::CT_PAREN_OPEN))
       {
          LOG_FMT(LALASS, "%s(%d)OK: Don't check inside SPAREN, PAREN or SQUARE groups, type is %s\n",
                  __func__, __LINE__, get_token_name(pc->GetType()));
@@ -69,8 +80,8 @@ Chunk *align_braced_init_list(Chunk *first, size_t span, size_t thresh, size_t *
       }
 
       // Recurse if a brace set is found
-      if (  pc->Is(CT_BRACE_OPEN)
-         && !(pc->GetParentType() == CT_BRACED_INIT_LIST))
+      if (  pc->Is(E_Token::CT_BRACE_OPEN)
+         && !(pc->GetParentType() == E_Token::CT_BRACED_INIT_LIST))
       {
          size_t myspan;
          size_t mythresh;
@@ -96,9 +107,9 @@ Chunk *align_braced_init_list(Chunk *first, size_t span, size_t thresh, size_t *
       }
 
       // Done with this brace set?
-      if (  (  pc->Is(CT_BRACE_CLOSE)
-            || pc->Is(CT_VBRACE_CLOSE))
-         && !(pc->GetParentType() == CT_BRACED_INIT_LIST))
+      if (  (  pc->Is(E_Token::CT_BRACE_CLOSE)
+            || pc->Is(E_Token::CT_VBRACE_CLOSE))
+         && !(pc->GetParentType() == E_Token::CT_BRACED_INIT_LIST))
       {
          pc = pc->GetNext();
          break;
@@ -106,11 +117,12 @@ Chunk *align_braced_init_list(Chunk *first, size_t span, size_t thresh, size_t *
 
       if (pc->IsNewline())
       {
-         vdas.NewLines(pc->GetNlCount());
+         const size_t nl_cnt = pc->GetNlCountFiltered(skip_budget);
+         vdas.NewLines(nl_cnt);
 
          if (p_nl_count != nullptr)
          {
-            *p_nl_count += pc->GetNlCount();
+            *p_nl_count += nl_cnt;
          }
          var_def_cnt = 0;
          equ_count   = 0;
@@ -132,8 +144,8 @@ Chunk *align_braced_init_list(Chunk *first, size_t span, size_t thresh, size_t *
       }
       else if (  equ_count == 0
               && !pc->TestFlags(PCF_IN_TEMPLATE)
-              && pc->Is(CT_BRACE_OPEN)
-              && (pc->GetParentType() == CT_BRACED_INIT_LIST))
+              && pc->Is(E_Token::CT_BRACE_OPEN)
+              && (pc->GetParentType() == E_Token::CT_BRACED_INIT_LIST))
       {
          equ_count++;
          LOG_FMT(LALASS, "%s(%d)OK: align_braced_init_list_span() is %d\n",
@@ -145,8 +157,9 @@ Chunk *align_braced_init_list(Chunk *first, size_t span, size_t thresh, size_t *
          if (var_def_cnt != 0)
          {
             LOG_FMT(LALASS, "%s(%d)OK: vdas.Add on '%s' on orig line %zu, orig col is %zu\n",
-                    __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+                    __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
             vdas.Add(pc);
+            skip_budget = skip_cfg; // Reset budget for next candidate
          }
       }
       pc = pc->GetNext();
@@ -156,7 +169,7 @@ Chunk *align_braced_init_list(Chunk *first, size_t span, size_t thresh, size_t *
    if (pc->IsNotNullChunk())
    {
       LOG_FMT(LALASS, "%s(%d): done on '%s' on orig line %zu\n",
-              __func__, __LINE__, pc->Text(), pc->GetOrigLine());
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine());
    }
    else
    {

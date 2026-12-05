@@ -24,7 +24,7 @@ void newline_template(Chunk *start)
 
    LOG_FMT(LNFD, "%s(%d): called on %zu:%zu '%s' [%s/%s]\n",
            __func__, __LINE__, start->GetOrigLine(), start->GetOrigCol(),
-           start->Text(), get_token_name(start->GetType()), get_token_name(start->GetParentType()));
+           start->GetLogText(), get_token_name(start->GetType()), get_token_name(start->GetParentType()));
 
    log_rule_B("nl_template_start");
    bool add_start = options::nl_template_start();
@@ -41,7 +41,7 @@ void newline_template(Chunk *start)
    {
       return;
    }
-   Chunk *pc = start->GetNextNcNnl();
+   Chunk const *pc = start->GetNextNcNnl();
 
    while (  pc->IsNotNullChunk()
          && pc->GetLevel() > start->GetLevel())
@@ -49,7 +49,7 @@ void newline_template(Chunk *start)
       pc = pc->GetNextNcNnl();
    }
 
-   if (pc->Is(CT_ANGLE_CLOSE))
+   if (pc->Is(E_Token::CT_ANGLE_CLOSE))
    {
       if (add_start)
       {
@@ -69,7 +69,7 @@ void newline_template(Chunk *start)
               pc_1->IsNotNullChunk() && pc_1->GetLevel() > start->GetLevel();
               pc_1 = pc_1->GetNextNcNnl())
          {
-            if (  pc_1->Is(CT_COMMA)
+            if (  pc_1->Is(E_Token::CT_COMMA)
                && (pc_1->GetLevel() == (start->GetLevel() + 1)))
             {
                Chunk *tmp = pc_1->GetNext();
@@ -90,11 +90,11 @@ void newline_template(Chunk *start)
 } // newline_template
 
 
-iarf_e newline_template_option(Chunk *pc, iarf_e special, iarf_e base, iarf_e fallback)
+iarf_e newline_template_option(Chunk const *pc, iarf_e special, iarf_e base, iarf_e fallback)
 {
-   Chunk *const prev = pc->GetPrevNcNnl();
+   Chunk const *prev = pc->GetPrevNcNnl();
 
-   if (  prev->Is(CT_ANGLE_OPEN)
+   if (  prev->Is(E_Token::CT_ANGLE_OPEN)
       && special != IARF_IGNORE)
    {
       return(special);

@@ -22,7 +22,7 @@
  * program can work with. The parser and scanner assigns one of these to
  * each chunk/token.
  */
-enum E_Token
+enum class E_Token : unsigned short int
 {
    // see also const char *get_token_name(E_Token token)
    CT_NONE,
@@ -73,6 +73,9 @@ enum E_Token
    CT_SIZEOF,
    CT_DECLTYPE,
    CT_RETURN,
+   CT_CO_AWAIT,            // C++20 co_await, also operator co_await
+   CT_CO_YIELD,            // C++20 co_yield
+   CT_CO_RETURN,           // C++20 co_return
    CT_BREAK,
    CT_UNION,
    CT_GOTO,
@@ -123,6 +126,7 @@ enum E_Token
    CT_MINUS,               // - : raw char to be changed
    CT_AMP,                 // & : raw char to be changed
    CT_BYREF,               // & in function def/proto params
+   CT_REF_QUALIFIER,       // & or && as ref-qualifier on member functions
 
    // CT_BITWISE_AND,         // &   // is a CT_ARITH
    // CT_BITWISE_OR,          // |   // is a CT_ARITH
@@ -273,6 +277,7 @@ enum E_Token
    CT_EXECUTION_CONTEXT, // Keyword for use in lambda statement: [] CT_EXECUTION_CONTEXT ()->{}
    CT_TRAILING_RET,      // '->' in 'auto fname(...) -> type;'
                          // '->' in 'auto fname(...) const -> type;'
+   CT_DEDUCTION_GUIDE,   // C++17 deduction guide: 'template<T> Class(T) -> Class<T>;'
    CT_BIT_COLON,         // a ':' in a variable declaration
    CT_ENUM_COLON,        // a ':' in a enum definition
 
@@ -404,5 +409,17 @@ enum E_Token
 
    CT_TOKEN_COUNT_  // NOTE: Keep this the last entry because it's used as a counter.
 };
+
+
+/**
+ * Returns the E_Token of a matching parenthesis (open or close) or NONE
+ * if the token is not a parenthesis.
+ *
+ * @param token     the token to match
+ * @param openClose true  = find closing parenthesis/brace
+ *                  false = find opening parenthesis/brace
+ */
+E_Token getMatchingToken(E_Token token, bool openClose);
+
 
 #endif /* TOKEN_ENUM_H_INCLUDED */

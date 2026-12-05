@@ -7,6 +7,7 @@
  */
 #include "newlines/class_colon_pos.h"
 
+#include "align/span_num_resolve.h"
 #include "align/stack.h"
 #include "chunk.h"
 #include "keywords.h"
@@ -32,7 +33,7 @@ void newlines_class_colon_pos(E_Token tok)
    iarf_e      anc;
    iarf_e      ncia;
 
-   if (tok == CT_CLASS_COLON)
+   if (tok == E_Token::CT_CLASS_COLON)
    {
       tpc = options::pos_class_colon();
       log_rule_B("pos_class_colon");
@@ -43,7 +44,7 @@ void newlines_class_colon_pos(E_Token tok)
       pcc = options::pos_class_comma();
       log_rule_B("pos_class_comma");
    }
-   else // tok == CT_CONSTR_COLON
+   else // tok == E_Token::CT_CONSTR_COLON
    {
       tpc = options::pos_constr_colon();
       log_rule_B("pos_constr_colon");
@@ -57,8 +58,28 @@ void newlines_class_colon_pos(E_Token tok)
    size_t acv_span = options::align_constr_value_span();
 
    log_rule_B("align_constr_value_span");
-   bool       with_acv = (acv_span > 0) && language_is_set(lang_flag_e::LANG_CPP);
-   AlignStack constructorValue;    // ABC_Member(abc_value)
+   bool with_acv = (tok == E_Token::CT_CONSTR_COLON)
+                   && (acv_span > 0)
+                   && language_is_set(lang_flag_e::LANG_CPP);
+   AlignStack     constructorValue; // ABC_Member(abc_value)
+
+   LineSkipConfig acv_skip_cfg    = {};
+   LineSkipConfig acv_skip_budget = {};
+   Chunk const    *prev_acv_chunk = Chunk::NullChunkPtr;
+
+   // Every edit the loop below can make is gated on one of these: the colon is
+   // only moved when pos_*_colon asks for LEAD or TRAIL, newlines are only
+   // added or removed when nl_*_colon or nl_*_init_args is not IGNORE, and the
+   // alignment stack is only fed when with_acv is set. pos_*_comma merely picks
+   // between branches that nl_*_init_args has already enabled. With all of them
+   // off the pass can only scan, so skip it.
+   if (  !(tpc & (TP_LEAD | TP_TRAIL))
+      && anc == IARF_IGNORE
+      && ncia == IARF_IGNORE
+      && !with_acv)
+   {
+      return;
+   }
 
    if (with_acv)
    {
@@ -70,6 +91,15 @@ void newlines_class_colon_pos(E_Token tok)
       constructorValue.m_gap         = acv_gap;
       constructorValue.m_right_align = !options::align_on_tabstop();
       log_rule_B("align_on_tabstop");
+
+      log_rule_B("align_constr_value_span_num_empty_lines");
+      log_rule_B("align_constr_value_span_num_pp_lines");
+      log_rule_B("align_constr_value_span_num_cmt_lines");
+      acv_skip_cfg = resolve_span_num_config(
+         options::align_constr_value_span_num_empty_lines(),
+         options::align_constr_value_span_num_pp_lines(),
+         options::align_constr_value_span_num_cmt_lines());
+      acv_skip_budget = acv_skip_cfg;
    }
    Chunk *ccolon = Chunk::NullChunkPtr;
 
@@ -85,26 +115,41 @@ void newlines_class_colon_pos(E_Token tok)
 
       if (pc->Is(tok))
       {
-         LOG_FMT(LBLANKD, "%s(%d): orig line is %zu, orig col is %zu, Text() '%s', type is %s\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+         LOG_FMT(LBLANKD, "%s(%d): orig line is %zu, orig col is %zu, text '%s', type is %s\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
          ccolon = pc;
          prev   = pc->GetPrevNc();
          next   = pc->GetNextNc();
 
-         if (pc->Is(CT_CONSTR_COLON))
+         if (pc->Is(E_Token::CT_CONSTR_COLON))
          {
-            LOG_FMT(LBLANKD, "%s(%d): pc orig line is %zu, orig col is %zu, Text() '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
-            Chunk *paren_vor_value = pc->GetNextType(CT_FPAREN_OPEN, pc->GetLevel());
+            LOG_FMT(LBLANKD, "%s(%d): pc orig line is %zu, orig col is %zu, text '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
+            Chunk *paren_vor_value = pc->GetNextType(E_Token::CT_FPAREN_OPEN, pc->GetLevel());
 
             if (  with_acv
                && paren_vor_value->IsNotNullChunk())
             {
-               LOG_FMT(LBLANKD, "%s(%d): paren_vor_value orig line is %zu, orig col is %zu, Text() '%s', type is %s\n",
+               LOG_FMT(LBLANKD, "%s(%d): paren_vor_value orig line is %zu, orig col is %zu, text '%s', type is %s\n",
                        __func__, __LINE__, paren_vor_value->GetOrigLine(), paren_vor_value->GetOrigCol(),
-                       paren_vor_value->Text(), get_token_name(paren_vor_value->GetType()));
-               constructorValue.NewLines(paren_vor_value->GetNlCount());
+                       paren_vor_value->GetLogText(), get_token_name(paren_vor_value->GetType()));
+               size_t nl_count = 0;
+
+               for (Chunk const *tmp = prev_acv_chunk->GetNext();
+                    tmp->IsNotNullChunk() && tmp != paren_vor_value;
+                    tmp = tmp->GetNext())
+               {
+                  if (  tmp->IsNewline()
+                     || tmp->IsComment())
+                  {
+                     nl_count += tmp->GetNlCountFiltered(acv_skip_budget);
+                  }
+               }
+
+               constructorValue.NewLines(nl_count);
                constructorValue.Add(paren_vor_value);
+               prev_acv_chunk  = paren_vor_value;
+               acv_skip_budget = acv_skip_cfg;
             }
          }
 
@@ -158,33 +203,50 @@ void newlines_class_colon_pos(E_Token tok)
       else
       {
          // (pc->GetType() != tok)
-         if (  pc->Is(CT_BRACE_OPEN)
-            || pc->Is(CT_SEMICOLON))
+         if (  pc->Is(E_Token::CT_BRACE_OPEN)
+            || pc->Is(E_Token::CT_SEMICOLON))
          {
             ccolon = Chunk::NullChunkPtr;
 
             if (with_acv)
             {
                constructorValue.End();
+               prev_acv_chunk  = Chunk::NullChunkPtr;
+               acv_skip_budget = acv_skip_cfg;
             }
             continue;
          }
 
-         if (  pc->Is(CT_COMMA)
+         if (  pc->Is(E_Token::CT_COMMA)
             && pc->GetLevel() == ccolon->GetLevel())
          {
-            LOG_FMT(LBLANKD, "%s(%d): orig line is %zu, orig col is %zu, Text() '%s', type is %s\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
-            Chunk *paren_vor_value = pc->GetNextType(CT_FPAREN_OPEN, pc->GetLevel());
+            LOG_FMT(LBLANKD, "%s(%d): orig line is %zu, orig col is %zu, text '%s', type is %s\n",
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
+            Chunk *paren_vor_value = pc->GetNextType(E_Token::CT_FPAREN_OPEN, pc->GetLevel());
 
             if (  with_acv
                && paren_vor_value->IsNotNullChunk())
             {
-               LOG_FMT(LBLANKD, "%s(%d): paren_vor_value orig line is %zu, orig col is %zu, Text() '%s', type is %s\n",
+               LOG_FMT(LBLANKD, "%s(%d): paren_vor_value orig line is %zu, orig col is %zu, text '%s', type is %s\n",
                        __func__, __LINE__, paren_vor_value->GetOrigLine(), paren_vor_value->GetOrigCol(),
-                       paren_vor_value->Text(), get_token_name(paren_vor_value->GetType()));
-               constructorValue.NewLines(paren_vor_value->GetNlCount());
+                       paren_vor_value->GetLogText(), get_token_name(paren_vor_value->GetType()));
+               size_t nl_count = 0;
+
+               for (Chunk const *tmp = prev_acv_chunk->GetNext();
+                    tmp->IsNotNullChunk() && tmp != paren_vor_value;
+                    tmp = tmp->GetNext())
+               {
+                  if (  tmp->IsNewline()
+                     || tmp->IsComment())
+                  {
+                     nl_count += tmp->GetNlCountFiltered(acv_skip_budget);
+                  }
+               }
+
+               constructorValue.NewLines(nl_count);
                constructorValue.Add(paren_vor_value);
+               prev_acv_chunk  = paren_vor_value;
+               acv_skip_budget = acv_skip_cfg;
             }
 
             if (ncia & IARF_ADD)                   // nl_class_init_args, nl_constr_init_args:
@@ -193,9 +255,9 @@ void newlines_class_colon_pos(E_Token tok)
                {
                   if (ncia == IARF_FORCE)          // nl_class_init_args, nl_constr_init_args: 5
                   {
-                     Chunk *after = pc->GetNext();   // Issue #2759
+                     Chunk const *after = pc->GetNext();   // Issue #2759
 
-                     if (after->IsNot(CT_COMMENT_CPP))
+                     if (after->IsNot(E_Token::CT_COMMENT_CPP))
                      {
                         newline_force_after(pc);
                      }

@@ -13,9 +13,12 @@
 #include "mark_change.h"
 #include "newlines/add.h"
 #include "newlines/double_newline.h"
+#include "unc_ctype.h"
 
 #include <algorithm>
 #include <cstdio>  // to get fprintf
+#include <cstring>
+#include <memory>
 #include <regex>
 #include <string>
 #include <unordered_map>
@@ -41,15 +44,17 @@ constexpr static int kIncludeCategoriesCount = 3;
 
 struct include_category
 {
-   include_category(const std::string &pattern)
-      : regex(pattern)
+   include_category(const std::string &pattern_)
+      : pattern(pattern_)
+      , regex(pattern_)
    {
    }
-   std::regex regex;
+   std::string pattern;
+   std::regex  regex;
 };
 
 
-include_category                      *include_categories[kIncludeCategoriesCount];
+std::unique_ptr<include_category>     include_categories[kIncludeCategoriesCount];
 std::unordered_map<Chunk *, int>      chunk_priority_cache;
 std::unordered_map<std::string, bool> filename_without_ext_cache;
 
@@ -81,11 +86,17 @@ static void prepare_categories()
 
       if (!cat_pattern.empty())
       {
-         include_categories[i] = new include_category(cat_pattern);
+         // Compiling a std::regex is expensive, so keep the one built for a
+         // previous file unless the option it came from has changed.
+         if (  include_categories[i] == nullptr
+            || include_categories[i]->pattern != cat_pattern)
+         {
+            include_categories[i] = std::make_unique<include_category>(cat_pattern);
+         }
       }
       else
       {
-         include_categories[i] = nullptr;
+         include_categories[i].reset();
       }
    }
 }
@@ -93,18 +104,10 @@ static void prepare_categories()
 
 static void cleanup_categories()
 {
+   // The compiled category regexes deliberately outlive the file; they are
+   // rebuilt by prepare_categories() if the options change.
    chunk_priority_cache.clear();
    filename_without_ext_cache.clear();
-
-   for (auto &include_category : include_categories)
-   {
-      if (include_category == nullptr)
-      {
-         continue;
-      }
-      delete include_category;
-      include_category = NULL;
-   }
 }
 
 
@@ -120,7 +123,7 @@ static int get_chunk_priority(Chunk *pc)
    {
       if (include_categories[i] != nullptr)
       {
-         if (std::regex_match(pc->Text(), include_categories[i]->regex))
+         if (std::regex_match(pc->GetLogText(), include_categories[i]->regex))
          {
             category = i;
             break;
@@ -133,40 +136,76 @@ static int get_chunk_priority(Chunk *pc)
 }
 
 
-/**
- * Returns true if the text contains filename without extension.
- */
-static bool text_contains_filename_without_ext(const char *text)
+/** Strip the directory and extension off the file being formatted. */
+static std::string get_current_filename_without_ext()
 {
-   if (filename_without_ext_cache.count(text) > 0)
-   {
-      return(filename_without_ext_cache[text]);
-   }
-   std::string filepath             = cpd.filename;
-   std::string filename_without_ext = filepath;
-   size_t      startIndex           = filepath.find_last_of("/\\");
+   const std::string filename  = cpd.filename;
+   size_t            start_idx = filename.find_last_of("/\\");
 
-   if (startIndex == std::string::npos)
+   if (start_idx == std::string::npos)
    {
-      startIndex = 0;
+      start_idx = 0;
    }
    else
    {
-      startIndex += 1;
+      start_idx += 1;
    }
 
-   if (startIndex < filepath.size())
+   if (start_idx >= filename.size())
    {
-      std::string filename = filepath.substr(startIndex);
-      size_t      dot_idx  = filename.find_last_of('.');
-      filename_without_ext = filename.substr(0, dot_idx);
+      return(filename);
    }
-   const std::regex  special_chars      = std::regex(R"([-[\]{}()*+?.,\^$|#\s])");
-   const std::string sanitized_filename = std::regex_replace(filename_without_ext, special_chars, R"(\$&)");
-   const std::regex  filename_pattern   = std::regex("\\S?" + sanitized_filename + "\\b.*");
+   std::string without_ext = filename.substr(start_idx);
+   size_t      dot_idx     = without_ext.find_last_of('.');
 
-   filename_without_ext_cache[text] = std::regex_match(text, filename_pattern);
-   return(filename_without_ext_cache[text]);
+   if (dot_idx != std::string::npos)
+   {
+      without_ext.erase(dot_idx);
+   }
+   return(without_ext);
+}
+
+
+//! Matches the character class the regex '\w' stands for.
+static bool is_regex_word_char(char ch)
+{
+   return(  unc_isalnum(ch)
+         || ch == '_');
+}
+
+
+//! Matches the regex '\b' assertion at the given offset into text.
+static bool has_word_boundary_at(const char *text, size_t pos)
+{
+   const bool before_is_word = (pos > 0) && is_regex_word_char(text[pos - 1]);
+   const bool after_is_word  = (text[pos] != '\0') && is_regex_word_char(text[pos]);
+
+   return(before_is_word != after_is_word);
+}
+
+
+//! Matches the regex 'filename\b.*'.
+static bool matches_filename(const char *text, const std::string &filename)
+{
+   return(  std::strncmp(text, filename.c_str(), filename.size()) == 0
+         && has_word_boundary_at(text, filename.size()));
+}
+
+
+/** Returns true if the text starts with the filename without its extension. */
+static bool text_contains_filename_without_ext(const char *text)
+{
+   const auto cache_entry = filename_without_ext_cache.find(text);
+
+   if (cache_entry != filename_without_ext_cache.end())
+   {
+      return(cache_entry->second);
+   }
+   const std::string filename_without_ext = get_current_filename_without_ext();
+   const bool        contains_filename    = matches_filename(text, filename_without_ext);
+
+   filename_without_ext_cache[text] = contains_filename;
+   return(contains_filename);
 }
 
 
@@ -201,13 +240,14 @@ static bool has_dot(const UncText &chunk_text)
 /**
  * Returns chunk string required for sorting.
  */
-static UncText chunk_sort_str(Chunk *pc)
+static UncText chunk_sort_str(Chunk const *pc)
 {
-   if (pc->GetParentType() == CT_PP_INCLUDE)
+   if (  pc->GetParentType() == E_Token::CT_PP_INCLUDE
+      && pc->Len() >= 2)
    {
-      return(UncText{ pc->GetStr(), 0, pc->Len() - 1 });
+      return(UncText{ pc->GetText(), 1, pc->Len() - 2 });
    }
-   return(pc->GetStr());
+   return(pc->GetText());
 }
 
 
@@ -238,8 +278,8 @@ static int compare_chunks(Chunk *pc1, Chunk *pc2, bool tcare)
 
       if (options::mod_sort_incl_import_prioritize_filename())
       {
-         bool s1_contains_filename = text_contains_filename_without_ext(s1.c_str());
-         bool s2_contains_filename = text_contains_filename_without_ext(s2.c_str());
+         bool s1_contains_filename = text_contains_filename_without_ext(s1.GetLogText());
+         bool s2_contains_filename = text_contains_filename_without_ext(s2.GetLogText());
 
          if (  s1_contains_filename
             && !s2_contains_filename)
@@ -275,13 +315,13 @@ static int compare_chunks(Chunk *pc1, Chunk *pc2, bool tcare)
       {
          log_rule_B("mod_sort_incl_import_prioritize_angle_over_quotes");
 
-         if (  s1.startswith("<")
-            && s2.startswith("\""))
+         if (  pc1->GetText().startswith("<")
+            && pc2->GetText().startswith("\""))
          {
             return(-1);
          }
-         else if (  s1.startswith("\"")
-                 && s2.startswith("<"))
+         else if (  pc1->GetText().startswith("\"")
+                 && pc2->GetText().startswith("<"))
          {
             return(1);
          }
@@ -293,10 +333,24 @@ static int compare_chunks(Chunk *pc1, Chunk *pc2, bool tcare)
       {
          return(ppc1 - ppc2);
       }
+
+      // Preserve the existing ordering between quoted and angled includes.
+      // The sort key itself omits those delimiters so filename matching can
+      // operate on the include target directly.
+      if (  pc1->GetParentType() == E_Token::CT_PP_INCLUDE
+         || pc2->GetParentType() == E_Token::CT_PP_INCLUDE)
+      {
+         const int delimiter_cmp = UncText::compare(pc1->GetText(), pc2->GetText(), 1, tcare);
+
+         if (delimiter_cmp != 0)
+         {
+            return(delimiter_cmp);
+         }
+      }
       LOG_FMT(LSORT, "%s(%d): text is %s, pc1->len is %zu, line is %zu, column is %zu\n",
-              __func__, __LINE__, pc1->Text(), pc1->Len(), pc1->GetOrigLine(), pc1->GetOrigCol());
+              __func__, __LINE__, pc1->GetLogText(), pc1->Len(), pc1->GetOrigLine(), pc1->GetOrigCol());
       LOG_FMT(LSORT, "%s(%d): text is %s, pc2->len is %zu, line is %zu, column is %zu\n",
-              __func__, __LINE__, pc2->Text(), pc2->Len(), pc2->GetOrigLine(), pc2->GetOrigCol());
+              __func__, __LINE__, pc2->GetLogText(), pc2->Len(), pc2->GetOrigLine(), pc2->GetOrigCol());
 
       int ret_val = UncText::compare(s1, s2, std::min(s1.size(), s2.size()), tcare);
       LOG_FMT(LSORT, "%s(%d): ret_val is %d\n",
@@ -314,28 +368,28 @@ static int compare_chunks(Chunk *pc1, Chunk *pc2, bool tcare)
       // Same word, same length. Step to the next chunk.
       pc1 = pc1->GetNext();
       LOG_FMT(LSORT, "%s(%d): text is %s, pc1->len is %zu, line is %zu, column is %zu\n",
-              __func__, __LINE__, pc1->Text(), pc1->Len(), pc1->GetOrigLine(), pc1->GetOrigCol());
+              __func__, __LINE__, pc1->GetLogText(), pc1->Len(), pc1->GetOrigLine(), pc1->GetOrigCol());
 
-      if (pc1->Is(CT_MEMBER))
+      if (pc1->Is(E_Token::CT_MEMBER))
       {
          pc1 = pc1->GetNext();
          LOG_FMT(LSORT, "%s(%d): text is %s, pc1->len is %zu, line is %zu, column is %zu\n",
-                 __func__, __LINE__, pc1->Text(), pc1->Len(), pc1->GetOrigLine(), pc1->GetOrigCol());
+                 __func__, __LINE__, pc1->GetLogText(), pc1->Len(), pc1->GetOrigLine(), pc1->GetOrigCol());
       }
       pc2 = pc2->GetNext();
       LOG_FMT(LSORT, "%s(%d): text is %s, pc2->len is %zu, line is %zu, column is %zu\n",
-              __func__, __LINE__, pc2->Text(), pc2->Len(), pc2->GetOrigLine(), pc2->GetOrigCol());
+              __func__, __LINE__, pc2->GetLogText(), pc2->Len(), pc2->GetOrigLine(), pc2->GetOrigCol());
 
-      if (pc2->Is(CT_MEMBER))
+      if (pc2->Is(E_Token::CT_MEMBER))
       {
          pc2 = pc2->GetNext();
          LOG_FMT(LSORT, "%s(%d): text is %s, pc2->len is %zu, line is %zu, column is %zu\n",
-                 __func__, __LINE__, pc2->Text(), pc2->Len(), pc2->GetOrigLine(), pc2->GetOrigCol());
+                 __func__, __LINE__, pc2->GetLogText(), pc2->Len(), pc2->GetOrigLine(), pc2->GetOrigCol());
       }
       LOG_FMT(LSORT, "%s(%d): >>>text is %s, pc1->len is %zu, line is %zu, column is %zu\n",
-              __func__, __LINE__, pc1->Text(), pc1->Len(), pc1->GetOrigLine(), pc1->GetOrigCol());
+              __func__, __LINE__, pc1->GetLogText(), pc1->Len(), pc1->GetOrigLine(), pc1->GetOrigCol());
       LOG_FMT(LSORT, "%s(%d): >>>text is %s, pc2->len is %zu, line is %zu, column is %zu\n",
-              __func__, __LINE__, pc2->Text(), pc2->Len(), pc2->GetOrigLine(), pc2->GetOrigCol());
+              __func__, __LINE__, pc2->GetLogText(), pc2->Len(), pc2->GetOrigLine(), pc2->GetOrigCol());
 
       // If we hit a newline or null chuck, we are done
       if (  pc1->IsNullChunk()
@@ -373,7 +427,7 @@ static void do_the_sort(Chunk **chunks, size_t num_chunks)
 
    for (size_t idx = 0; idx < num_chunks; idx++)
    {
-      LOG_FMT(LSORT, " [%s]", chunks[idx]->Text());
+      LOG_FMT(LSORT, " [%s]", chunks[idx]->GetLogText());
    }
 
    LOG_FMT(LSORT, "\n");
@@ -440,7 +494,7 @@ static void remove_blank_lines_between_imports(Chunk **chunks, size_t num_chunks
 /**
  * Delete chunks on line having chunk.
  */
-static void delete_chunks_on_line_having_chunk(Chunk *chunk)
+static void delete_chunks_on_line_having_chunk(Chunk const *chunk)
 {
    LOG_FUNC_ENTRY();
 
@@ -451,7 +505,7 @@ static void delete_chunks_on_line_having_chunk(Chunk *chunk)
    {
       Chunk *next_pc = pc->GetNext();
       LOG_FMT(LCHUNK, "%s(%d): Removed '%s' on orig line %zu\n",
-              __func__, __LINE__, pc->Text(), pc->GetOrigLine());
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine());
 
       if (pc->IsNewline())
       {
@@ -477,8 +531,8 @@ static void dedupe_imports(Chunk **chunks, size_t num_chunks)
 
    for (size_t idx = 1; idx < num_chunks; idx++)
    {
-      auto const &s1 = chunk_sort_str(chunks[idx - 1]);
-      auto const &s2 = chunk_sort_str(chunks[idx]);
+      auto const &s1 = chunks[idx - 1]->GetText();
+      auto const &s2 = chunks[idx]->GetText();
 
       if (s1.size() != s2.size())
       {
@@ -497,7 +551,7 @@ static void dedupe_imports(Chunk **chunks, size_t num_chunks)
 /**
  * Add blank line before the chunk.
  */
-static void blankline_add_before(Chunk *pc)
+static void blankline_add_before(Chunk const *pc)
 {
    Chunk *newline = newline_add_before(pc->GetFirstChunkOnLine());
 
@@ -516,14 +570,14 @@ static void group_imports_by_adding_newlines(Chunk **chunks, size_t num_chunks)
    LOG_FUNC_ENTRY();
 
    // Group imports based on first character, typically quote or angle.
-   int c_idx      = -1;
+   int c_idx;
    int c_idx_last = -1;
 
    for (size_t idx = 0; idx < num_chunks; idx++)
    {
-      if (chunks[idx]->GetStr().size() > 0)
+      if (chunks[idx]->GetText().size() > 0)
       {
-         c_idx = chunks[idx]->GetStr().at(0);
+         c_idx = chunks[idx]->GetText().at(0);
       }
       else
       {
@@ -539,12 +593,11 @@ static void group_imports_by_adding_newlines(Chunk **chunks, size_t num_chunks)
    }
 
    // Group imports based on having extension.
-   bool chunk_has_dot      = false;
    bool chunk_last_has_dot = false;
 
    for (size_t idx = 0; idx < num_chunks; idx++)
    {
-      chunk_has_dot = has_dot(chunks[idx]->GetStr());
+      bool chunk_has_dot = has_dot(chunks[idx]->GetText());
 
       if (  chunk_last_has_dot != chunk_has_dot
          && idx > 0)
@@ -555,12 +608,11 @@ static void group_imports_by_adding_newlines(Chunk **chunks, size_t num_chunks)
    }
 
    // Group imports based on priority defined by config.
-   int chunk_pri      = -1;
    int chunk_pri_last = -1;
 
    for (size_t idx = 0; idx < num_chunks; idx++)
    {
-      chunk_pri = get_chunk_priority(chunks[idx]);
+      int chunk_pri = get_chunk_priority(chunks[idx]);
 
       if (  chunk_pri_last != chunk_pri
          && idx > 0)
@@ -571,13 +623,12 @@ static void group_imports_by_adding_newlines(Chunk **chunks, size_t num_chunks)
    }
 
    // Group imports that contain filename pattern.
-   bool chunk_has_filename      = false;
    bool last_chunk_has_filename = false;
 
    for (size_t idx = 0; idx < num_chunks; idx++)
    {
-      auto const &chunk_text = chunk_sort_str(chunks[idx]);
-      chunk_has_filename = text_contains_filename_without_ext(chunk_text.c_str());
+      auto const &chunk_text        = chunk_sort_str(chunks[idx]);
+      bool       chunk_has_filename = text_contains_filename_without_ext(chunk_text.GetLogText());
 
       if (  !chunk_has_filename
          && last_chunk_has_filename)
@@ -592,15 +643,15 @@ static void group_imports_by_adding_newlines(Chunk **chunks, size_t num_chunks)
 void sort_imports()
 {
    LOG_FUNC_ENTRY();
-   const int max_number_to_sort                        = 1024;
-   const int max_lines_to_check_for_sort_after_include = 128;
-   const int max_gap_threshold_between_include_to_sort = 32;
+   const int   max_number_to_sort                        = 1024;
+   const int   max_lines_to_check_for_sort_after_include = 128;
+   const int   max_gap_threshold_between_include_to_sort = 32;
 
-   Chunk     *chunks[max_number_to_sort];
-   size_t    num_chunks  = 0;
-   Chunk     *p_last     = Chunk::NullChunkPtr;
-   Chunk     *p_imp      = Chunk::NullChunkPtr;
-   Chunk     *p_imp_last = Chunk::NullChunkPtr;
+   Chunk       *chunks[max_number_to_sort];
+   size_t      num_chunks  = 0;
+   Chunk const *p_last     = Chunk::NullChunkPtr;
+   Chunk       *p_imp      = Chunk::NullChunkPtr;
+   Chunk const *p_imp_last = Chunk::NullChunkPtr;
 
    prepare_categories();
 
@@ -625,13 +676,13 @@ void sort_imports()
          bool did_import = false;
 
          if (  p_imp->IsNotNullChunk()
-            && (  p_last->Is(CT_SEMICOLON)
+            && (  p_last->Is(E_Token::CT_SEMICOLON)
                || p_imp->TestFlags(PCF_IN_PREPROC)))
          {
             if (num_chunks < max_number_to_sort)
             {
                LOG_FMT(LSORT, "%s(%d): p_imp is %s\n",
-                       __func__, __LINE__, p_imp->Text());
+                       __func__, __LINE__, p_imp->GetLogText());
                chunks[num_chunks++] = p_imp;
             }
             else
@@ -675,7 +726,7 @@ void sort_imports()
          p_imp      = Chunk::NullChunkPtr;
          p_last     = Chunk::NullChunkPtr;
       }
-      else if (pc->Is(CT_IMPORT))
+      else if (pc->Is(E_Token::CT_IMPORT))
       {
          log_rule_B("mod_sort_import");
 
@@ -684,7 +735,7 @@ void sort_imports()
             p_imp = pc->GetNext();
          }
       }
-      else if (pc->Is(CT_USING))
+      else if (pc->Is(E_Token::CT_USING))
       {
          log_rule_B("mod_sort_using");
 
@@ -693,7 +744,7 @@ void sort_imports()
             p_imp = pc->GetNext();
          }
       }
-      else if (pc->Is(CT_PP_INCLUDE))
+      else if (pc->Is(E_Token::CT_PP_INCLUDE))
       {
          log_rule_B("mod_sort_include");
 

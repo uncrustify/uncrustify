@@ -37,7 +37,7 @@ void newlines_eat_start_end()
 
       if (pc->IsNotNullChunk())
       {
-         if (pc->Is(CT_NEWLINE))
+         if (pc->Is(E_Token::CT_NEWLINE))
          {
             if (options::nl_start_of_file() == IARF_REMOVE)
             {
@@ -64,7 +64,7 @@ void newlines_eat_start_end()
             log_rule_B("nl_start_of_file");
             log_rule_B("nl_start_of_file_min");
             Chunk chunk;
-            chunk.SetType(CT_NEWLINE);
+            chunk.SetType(E_Token::CT_NEWLINE);
             chunk.SetOrigLine(pc->GetOrigLine());
             chunk.SetOrigCol(pc->GetOrigCol());
             chunk.SetPpLevel(pc->GetPpLevel());
@@ -72,9 +72,9 @@ void newlines_eat_start_end()
             log_rule_B("nl_start_of_file_min");
             chunk.CopyAndAddBefore(pc);
             LOG_FMT(LNEWLINE, "%s(%d): %zu:%zu add newline before '%s'\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
-            Chunk *prev = pc->GetPrev();
-            log_ruleNL("nl_start_of_file_min", prev);
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
+            //Chunk *prev = pc->GetPrev();
+            //log_ruleNL("nl_start_of_file_min", prev);
             MARK_CHANGE();
          }
       }
@@ -92,7 +92,7 @@ void newlines_eat_start_end()
 
       if (pc->IsNotNullChunk())
       {
-         if (pc->Is(CT_NEWLINE))
+         if (pc->Is(E_Token::CT_NEWLINE))
          {
             if (options::nl_end_of_file() == IARF_REMOVE)
             {
@@ -125,7 +125,7 @@ void newlines_eat_start_end()
             log_rule_B("nl_end_of_file");
             log_rule_B("nl_end_of_file_min");
             Chunk chunk;
-            chunk.SetType(CT_NEWLINE);
+            chunk.SetType(E_Token::CT_NEWLINE);
             chunk.SetOrigLine(pc->GetOrigLine());
             chunk.SetOrigCol(pc->GetOrigCol());
             chunk.SetPpLevel(pc->GetPpLevel());
@@ -133,7 +133,7 @@ void newlines_eat_start_end()
             log_rule_B("nl_end_of_file_min");
             chunk.CopyAndAddBefore(Chunk::NullChunkPtr);
             LOG_FMT(LNEWLINE, "%s(%d): %zu:%zu add newline after '%s'\n",
-                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
+                    __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
             MARK_CHANGE();
          }
       }

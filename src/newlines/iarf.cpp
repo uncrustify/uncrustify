@@ -28,9 +28,9 @@ void newline_iarf(Chunk *pc, iarf_e av)
    log_func_stack(LNFD, "CallStack:");
    Chunk *after = pc->GetNextNnl();
 
-   if (  (pc->IsNotNullChunk() && pc->Is(CT_FPAREN_OPEN))                         // Issue #2914
-      && pc->GetParentType() == CT_FUNC_CALL
-      && after->Is(CT_COMMENT_CPP)
+   if (  (pc->IsNotNullChunk() && pc->Is(E_Token::CT_FPAREN_OPEN))                         // Issue #2914
+      && pc->GetParentType() == E_Token::CT_FUNC_CALL
+      && after->Is(E_Token::CT_COMMENT_CPP)
       && options::donot_add_nl_before_cpp_comment())
    {
       return;
@@ -48,7 +48,7 @@ void newline_iarf_pair(Chunk *before, Chunk *after, iarf_e av, bool check_nl_ass
 
    if (  before == Chunk::NullChunkPtr
       || after == Chunk::NullChunkPtr
-      || after->Is(CT_IGNORED))
+      || after->Is(E_Token::CT_IGNORED))
    {
       return;
    }
@@ -64,7 +64,7 @@ void newline_iarf_pair(Chunk *before, Chunk *after, iarf_e av, bool check_nl_ass
       }
       Chunk *nl = newline_add_between(before, after);
       LOG_FMT(LNEWLINE, "%s(%d): newline_add_between '%s' and '%s'\n",
-              __func__, __LINE__, before->Text(), after->Text());
+              __func__, __LINE__, before->GetLogText(), after->GetLogText());
 
       if (  nl->IsNotNullChunk()
          && av == IARF_FORCE
@@ -76,7 +76,7 @@ void newline_iarf_pair(Chunk *before, Chunk *after, iarf_e av, bool check_nl_ass
    else if (av & IARF_REMOVE)
    {
       LOG_FMT(LNEWLINE, "%s(%d): newline_remove_between '%s' and '%s'\n",
-              __func__, __LINE__, before->Text(), after->Text());
+              __func__, __LINE__, before->GetLogText(), after->GetLogText());
       newline_del_between(before, after);
    }
 } // newline_iarf_pair

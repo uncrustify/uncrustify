@@ -8,6 +8,7 @@
 
 #include "align/var_def_brace.h"
 
+#include "align/span_num_resolve.h"
 #include "align/stack.h"
 #include "align/tools.h"
 #include "log_rules.h"
@@ -19,7 +20,7 @@ constexpr static auto LCURRENT = LAVDB;
 using namespace uncrustify;
 
 
-Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
+Chunk *align_var_def_brace(Chunk const *start, size_t span, size_t *p_nl_count)
 {
    LOG_FUNC_ENTRY();
 
@@ -28,14 +29,14 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
       return(Chunk::NullChunkPtr);
    }
    Chunk          *next;
-   size_t         myspan     = span;
-   size_t         mythresh   = 0;
-   size_t         mygap      = 0;
-   LineSkipConfig myskip_cfg = {};
+   size_t         myspan   = span;
+   size_t         mythresh = 0;
+   size_t         mygap    = 0;
+   LineSkipConfig myskip_cfg;
 
    // Override the span, if this is a struct/union
-   if (  start->GetParentType() == CT_STRUCT
-      || start->GetParentType() == CT_UNION)
+   if (  start->GetParentType() == E_Token::CT_STRUCT
+      || start->GetParentType() == E_Token::CT_UNION)
    {
       log_rule_B("align_var_struct_span");
       myspan = options::align_var_struct_span();
@@ -46,11 +47,12 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
       log_rule_B("align_var_struct_span_num_empty_lines");
       log_rule_B("align_var_struct_span_num_pp_lines");
       log_rule_B("align_var_struct_span_num_cmt_lines");
-      myskip_cfg.empty_lines = options::align_var_struct_span_num_empty_lines();
-      myskip_cfg.pp_lines    = options::align_var_struct_span_num_pp_lines();
-      myskip_cfg.cmt_lines   = options::align_var_struct_span_num_cmt_lines();
+      myskip_cfg = resolve_span_num_config(
+         options::align_var_struct_span_num_empty_lines(),
+         options::align_var_struct_span_num_pp_lines(),
+         options::align_var_struct_span_num_cmt_lines());
    }
-   else if (start->GetParentType() == CT_CLASS)
+   else if (start->GetParentType() == E_Token::CT_CLASS)
    {
       log_rule_B("align_var_class_span");
       myspan = options::align_var_class_span();
@@ -61,9 +63,10 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
       log_rule_B("align_var_class_span_num_empty_lines");
       log_rule_B("align_var_class_span_num_pp_lines");
       log_rule_B("align_var_class_span_num_cmt_lines");
-      myskip_cfg.empty_lines = options::align_var_class_span_num_empty_lines();
-      myskip_cfg.pp_lines    = options::align_var_class_span_num_pp_lines();
-      myskip_cfg.cmt_lines   = options::align_var_class_span_num_cmt_lines();
+      myskip_cfg = resolve_span_num_config(
+         options::align_var_class_span_num_empty_lines(),
+         options::align_var_class_span_num_pp_lines(),
+         options::align_var_class_span_num_cmt_lines());
    }
    else
    {
@@ -74,26 +77,27 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
       log_rule_B("align_var_def_span_num_empty_lines");
       log_rule_B("align_var_def_span_num_pp_lines");
       log_rule_B("align_var_def_span_num_cmt_lines");
-      myskip_cfg.empty_lines = options::align_var_def_span_num_empty_lines();
-      myskip_cfg.pp_lines    = options::align_var_def_span_num_pp_lines();
-      myskip_cfg.cmt_lines   = options::align_var_def_span_num_cmt_lines();
+      myskip_cfg = resolve_span_num_config(
+         options::align_var_def_span_num_empty_lines(),
+         options::align_var_def_span_num_pp_lines(),
+         options::align_var_def_span_num_cmt_lines());
    }
    // Working copy of skip config - budgets are decremented as lines are skipped
    LineSkipConfig skip_budget = myskip_cfg;
    // can't be any variable definitions in a "= {" block
-   Chunk          *prev = start->GetPrevNcNnl();
+   Chunk const    *prev = start->GetPrevNcNnl();
 
-   if (prev->Is(CT_ASSIGN))
+   if (prev->Is(E_Token::CT_ASSIGN))
    {
-      LOG_FMT(LAVDB, "%s(%d): start->Text() '%s', type is %s, on orig line %zu (abort due to assign)\n",
-              __func__, __LINE__, start->Text(), get_token_name(start->GetType()), start->GetOrigLine());
+      LOG_FMT(LAVDB, "%s(%d): start->text '%s', type is %s, on orig line %zu (abort due to assign)\n",
+              __func__, __LINE__, start->GetLogText(), get_token_name(start->GetType()), start->GetOrigLine());
 
-      Chunk *pc = start->GetNextType(CT_BRACE_CLOSE, start->GetLevel());
+      Chunk const *pc = start->GetNextType(E_Token::CT_BRACE_CLOSE, start->GetLevel());
       return(pc->GetNextNcNnl());
    }
    char copy[1000];
 
-   LOG_FMT(LAVDB, "%s(%d): start->Text() '%s', type is %s, on orig line %zu\n",
+   LOG_FMT(LAVDB, "%s(%d): start->text '%s', type is %s, on orig line %zu\n",
            __func__, __LINE__, start->ElidedText(copy), get_token_name(start->GetType()), start->GetOrigLine());
 
    log_rule_B("align_var_def_inline");
@@ -135,8 +139,8 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
    log_rule_B("align_mix_var_proto");
    bool  fp_active = options::align_mix_var_proto();
    Chunk *pc       = start->GetNext();
-   LOG_FMT(LAVDB, "%s(%d): start->Text() is '%s', level is %zu, brace level is %zu\n",
-           __func__, __LINE__, start->IsNewline() ? "Newline" : start->Text(), start->GetLevel(), start->GetBraceLevel());
+   LOG_FMT(LAVDB, "%s(%d): start->text is '%s', level is %zu, brace level is %zu\n",
+           __func__, __LINE__, start->IsNewline() ? "Newline" : start->GetLogText(), start->GetLevel(), start->GetBraceLevel());
 
    while (pc->IsNotNullChunk())
    {
@@ -146,8 +150,8 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
          && pc->GetLevel() != 0
          && !pc->IsPreproc())
       {
-         LOG_FMT(LAVDB, "%s(%d): orig line is %zu, orig col is %zu, Text() '%s', type is %s\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+         LOG_FMT(LAVDB, "%s(%d): orig line is %zu, orig col is %zu, text '%s', type is %s\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
          break;
       }
 
@@ -163,8 +167,8 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
             as_br.NewLines(nl_cnt);
          }
          pc = pc->GetNext();
-         LOG_FMT(LAVDB, "%s(%d): pc->Text() is '%s', level is %zu, brace level is %zu\n",
-                 __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->Text(), pc->GetLevel(), pc->GetBraceLevel());
+         LOG_FMT(LAVDB, "%s(%d): text is '%s', level is %zu, brace level is %zu\n",
+                 __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->GetLogText(), pc->GetLevel(), pc->GetBraceLevel());
          continue;
       }
 
@@ -174,18 +178,21 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
          // WARNING: Duplicate from the align_func_proto()
          log_rule_B("align_single_line_func");
 
-         if (  pc->Is(CT_FUNC_PROTO)
-            || (  pc->Is(CT_FUNC_DEF)
-               && options::align_single_line_func()))
+         // Only the first item of a line is aligned: aligning a second one
+         // would glue its name to its type ('int g(); inthh();').
+         if (  (  pc->Is(E_Token::CT_FUNC_PROTO)
+               || (  pc->Is(E_Token::CT_FUNC_DEF)
+                  && options::align_single_line_func()))
+            && !did_this_line)
          {
             LOG_FMT(LAVDB, "%s(%d): add = '%s', orig line is %zu, orig col is %zu, level is %zu\n",
-                    __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
+                    __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
 
             Chunk *toadd;
 
             log_rule_B("align_on_operator");
 
-            if (  pc->GetParentType() == CT_OPERATOR
+            if (  pc->GetParentType() == E_Token::CT_OPERATOR
                && options::align_on_operator())
             {
                toadd = pc->GetPrevNcNnl();
@@ -195,31 +202,46 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
                toadd = pc;
             }
             as.Add(step_back_over_member(toadd));
-            skip_budget = myskip_cfg; // Reset budget for next variable transition
+            did_this_line = true;
+            skip_budget   = myskip_cfg; // Reset budget for next variable transition
             log_rule_B("align_single_line_brace");
-            fp_look_bro = (pc->Is(CT_FUNC_DEF))
+            fp_look_bro = (pc->Is(E_Token::CT_FUNC_DEF))
                           && options::align_single_line_brace();
          }
          else if (  fp_look_bro
-                 && pc->Is(CT_BRACE_OPEN)
+                 && pc->Is(E_Token::CT_BRACE_OPEN)
                  && pc->TestFlags(PCF_ONE_LINER))
          {
             as_br.Add(pc);
             fp_look_bro = false;
          }
       }
+      else if (  pc->Is(E_Token::CT_FUNC_PROTO)
+              || pc->Is(E_Token::CT_FUNC_DEF))
+      {
+         // not aligned here, but a variable after it on its line is not
+         // aligned either
+         did_this_line = true;
+      }
 
       // process nested braces
-      if (pc->Is(CT_BRACE_OPEN))
+      if (pc->Is(E_Token::CT_BRACE_OPEN))
       {
          size_t sub_nl_count = 0;
+         // braces inside parenthesis, as in 'bar({1,' / '2});', do not end
+         // the line
+         const bool in_paren = pc->GetLevel() > pc->GetBraceLevel();
 
          pc = align_var_def_brace(pc, span, &sub_nl_count);
 
          if (sub_nl_count > 0)
          {
-            fp_look_bro   = false;
-            did_this_line = false;
+            fp_look_bro = false;
+
+            if (!in_paren)
+            {
+               did_this_line = false;
+            }
             as.NewLines(sub_nl_count);
             as_bc.NewLines(sub_nl_count);
             as_at.NewLines(sub_nl_count);
@@ -234,19 +256,24 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
       }
 
       // Done with this brace set?
-      if (pc->Is(CT_BRACE_CLOSE))
+      if (pc->Is(E_Token::CT_BRACE_CLOSE))
       {
          pc = pc->GetNext();
-         LOG_FMT(LAVDB, "%s(%d): pc->Text() is '%s', level is %zu, brace level is %zu\n",
-                 __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->Text(), pc->GetLevel(), pc->GetBraceLevel());
+         LOG_FMT(LAVDB, "%s(%d): text is '%s', level is %zu, brace level is %zu\n",
+                 __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->GetLogText(), pc->GetLevel(), pc->GetBraceLevel());
          break;
       }
 
       if (pc->IsNewline())
       {
-         fp_look_bro   = false;
-         did_this_line = false;
+         fp_look_bro = false;
 
+         // a newline inside parenthesis, as in a parameter list, does not
+         // end the line (the braces start a new align_var_def_brace() call)
+         if (pc->GetLevel() <= pc->GetBraceLevel())
+         {
+            did_this_line = false;
+         }
          size_t nl_cnt = pc->GetNlCountFiltered(skip_budget);
 
          if (nl_cnt > 0)
@@ -262,15 +289,15 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
             }
          }
       }
-      LOG_FMT(LAVDB, "%s(%d): pc->Text() is '%s', level is %zu, brace level is %zu\n",
-              __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->Text(), pc->GetLevel(), pc->GetBraceLevel());
+      LOG_FMT(LAVDB, "%s(%d): text is '%s', level is %zu, brace level is %zu\n",
+              __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->GetLogText(), pc->GetLevel(), pc->GetBraceLevel());
 
       if (!pc->IsNewline())
       {
-         LOG_FMT(LAVDB, "%s(%d): pc orig line is %zu, orig col is %zu, Text() '%s', type is %s\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->Text(), get_token_name(pc->GetType()));
+         LOG_FMT(LAVDB, "%s(%d): pc orig line is %zu, orig col is %zu, text '%s', type is %s\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
 
-         if (pc->IsNot(CT_IGNORED))
+         if (pc->IsNot(E_Token::CT_IGNORED))
          {
             LOG_FMT(LAVDB, "   ");
             log_pcf_flags(LAVDB, pc->GetFlags());
@@ -281,52 +308,52 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
       if (pc->GetLevel() > pc->GetBraceLevel())
       {
          pc = pc->GetNext();
-         LOG_FMT(LAVDB, "%s(%d): pc->Text() is '%s', level is %zu, brace level is %zu\n",
-                 __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->Text(), pc->GetLevel(), pc->GetBraceLevel());
+         LOG_FMT(LAVDB, "%s(%d): text is '%s', level is %zu, brace level is %zu\n",
+                 __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->GetLogText(), pc->GetLevel(), pc->GetBraceLevel());
          continue;
       }
 
       // If this is a variable def, update the max_col
       if (  !pc->TestFlags(PCF_IN_CLASS_BASE)
-         && pc->IsNot(CT_FUNC_CLASS_DEF)
-         && pc->IsNot(CT_FUNC_CLASS_PROTO)
+         && pc->IsNot(E_Token::CT_FUNC_CLASS_DEF)
+         && pc->IsNot(E_Token::CT_FUNC_CLASS_PROTO)
          && ((pc->GetFlags() & align_mask) == PCF_VAR_1ST)
-         && pc->IsNot(CT_FUNC_DEF)                                    // Issue 1452
+         && pc->IsNot(E_Token::CT_FUNC_DEF)                                    // Issue 1452
          && (  (pc->GetLevel() == (start->GetLevel() + 1))
             || pc->GetLevel() == 0)
-         && pc->GetPrev()->IsNot(CT_MEMBER))
+         && pc->GetPrev()->IsNot(E_Token::CT_MEMBER))
       {
          LOG_FMT(LAVDB, "%s(%d): a-did_this_line is %s\n",
                  __func__, __LINE__, did_this_line ? "TRUE" : "FALSE");
-         LOG_FMT(LAVDB, "%s(%d): Text() is '%s', orig line is %zu, orig col is %zu, level is %zu\n",
-                 __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
+         LOG_FMT(LAVDB, "%s(%d): text is '%s', orig line is %zu, orig col is %zu, level is %zu\n",
+                 __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
 
          if (!did_this_line)
          {
-            if (  start->GetParentType() == CT_STRUCT
+            if (  start->GetParentType() == E_Token::CT_STRUCT
                && (as.m_star_style == AlignStack::SS_INCLUDE))
             {
                // we must look after the previous token
-               Chunk *prev_local = pc->GetPrev();
+               Chunk const *prev_local = pc->GetPrev();
 
-               while (  prev_local->Is(CT_PTR_TYPE)
-                     || prev_local->Is(CT_ADDR))
+               while (  prev_local->Is(E_Token::CT_PTR_TYPE)
+                     || prev_local->Is(E_Token::CT_ADDR))
                {
                   LOG_FMT(LAVDB, "%s(%d): prev_local '%s', prev_local->GetType() %s\n",
-                          __func__, __LINE__, prev_local->Text(), get_token_name(prev_local->GetType()));
+                          __func__, __LINE__, prev_local->GetLogText(), get_token_name(prev_local->GetType()));
                   prev_local = prev_local->GetPrev();
                }
                pc = prev_local->GetNext();
-               LOG_FMT(LAVDB, "%s(%d): pc->Text() is '%s', level is %zu, brace level is %zu\n",
-                       __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->Text(), pc->GetLevel(), pc->GetBraceLevel());
+               LOG_FMT(LAVDB, "%s(%d): text is '%s', level is %zu, brace level is %zu\n",
+                       __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->GetLogText(), pc->GetLevel(), pc->GetBraceLevel());
             }
             // we must look after the previous token
-            Chunk *prev_local = pc->GetPrev();
+            Chunk const *prev_local = pc->GetPrev();
 
-            if (prev_local->IsNot(CT_DEREF))                // Issue #2971
+            if (prev_local->IsNot(E_Token::CT_DEREF))                // Issue #2971
             {
                LOG_FMT(LAVDB, "%s(%d): add = '%s', orig line is %zu, orig col is %zu, level is %zu\n",
-                       __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
+                       __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLevel());
 
                as.Add(step_back_over_member(pc));
                skip_budget = myskip_cfg; // Reset budget for next variable transition
@@ -336,10 +363,10 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
             if (options::align_var_def_colon())
             {
                next = pc->GetNextNc();
-               LOG_FMT(LAVDB, "%s(%d): pc->Text() is '%s', level is %zu, brace level is %zu\n",
-                       __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->Text(), pc->GetLevel(), pc->GetBraceLevel());
+               LOG_FMT(LAVDB, "%s(%d): text is '%s', level is %zu, brace level is %zu\n",
+                       __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->GetLogText(), pc->GetLevel(), pc->GetBraceLevel());
 
-               if (next->Is(CT_BIT_COLON))
+               if (next->Is(E_Token::CT_BIT_COLON))
                {
                   as_bc.Add(next);
                }
@@ -352,13 +379,13 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
 
                while ((next = next->GetNextNc())->IsNotNullChunk())
                {
-                  if (next->Is(CT_ATTRIBUTE))
+                  if (next->Is(E_Token::CT_ATTRIBUTE))
                   {
                      as_at.Add(next);
                      break;
                   }
 
-                  if (  next->Is(CT_SEMICOLON)
+                  if (  next->Is(E_Token::CT_SEMICOLON)
                      || next->IsNewline())
                   {
                      break;
@@ -368,7 +395,7 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
          }
          did_this_line = true;
       }
-      else if (pc->Is(CT_BIT_COLON))
+      else if (pc->Is(E_Token::CT_BIT_COLON))
       {
          if (!did_this_line)
          {
@@ -382,8 +409,8 @@ Chunk *align_var_def_brace(Chunk *start, size_t span, size_t *p_nl_count)
                  __func__, __LINE__, did_this_line ? "TRUE" : "FALSE");
       }
       pc = pc->GetNext();
-      LOG_FMT(LAVDB, "%s(%d): pc->Text() is '%s', level is %zu, brace level is %zu\n",
-              __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->Text(), pc->GetLevel(), pc->GetBraceLevel());
+      LOG_FMT(LAVDB, "%s(%d): text is '%s', level is %zu, brace level is %zu\n",
+              __func__, __LINE__, pc->IsNewline() ? "Newline" : pc->GetLogText(), pc->GetLevel(), pc->GetBraceLevel());
    }
    as.End();
    as_bc.End();

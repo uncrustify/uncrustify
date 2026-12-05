@@ -8,6 +8,7 @@
 
 #include "align/preprocessor.h"
 
+#include "align/span_num_resolve.h"
 #include "align/stack.h"
 #include "log_rules.h"
 
@@ -37,21 +38,41 @@ void align_preprocessor()
    log_rule_B("align_pp_define_gap");
    asf.m_gap = options::align_pp_define_gap();
 
-   Chunk *pc = Chunk::GetHead();
+   log_rule_B("align_pp_define_span_num_empty_lines");
+   log_rule_B("align_pp_define_span_num_pp_lines");
+   log_rule_B("align_pp_define_span_num_cmt_lines");
+   LineSkipConfig skip_cfg = resolve_span_num_config(
+      options::align_pp_define_span_num_empty_lines(),
+      options::align_pp_define_span_num_pp_lines(),
+      options::align_pp_define_span_num_cmt_lines());
+   // #define tokens are alignment targets, not intervening PP directives.
+   // Exclude them from the pp_lines budget so that the budget only counts
+   // non-#define PP lines (e.g. #ifdef, #endif, #pragma).
+   skip_cfg.pp_excludes_define = true;
+   LineSkipConfig skip_budget = skip_cfg;
+
+   Chunk          *pc = Chunk::GetHead();
 
    while (pc->IsNotNullChunk())
    {
       // Note: not counting back-slash newline combos
-      if (pc->Is(CT_NEWLINE))   // mind the gap: pc->IsNewline() is NOT the same!
+      if (pc->Is(E_Token::CT_NEWLINE))   // mind the gap: pc->IsNewline() is NOT the same!
       {
-         as.NewLines(pc->GetNlCount());
-         asf.NewLines(pc->GetNlCount());
+         size_t nl_cnt = pc->GetNlCountFiltered(skip_budget);
+         as.NewLines(nl_cnt);
+         asf.NewLines(nl_cnt);
+      }
+      else if (pc->IsComment())
+      {
+         size_t nl_cnt = pc->GetNlCountFiltered(skip_budget);
+         as.NewLines(nl_cnt);
+         asf.NewLines(nl_cnt);
       }
 
-      // If we aren't on a 'define', then skip to the next non-comment
-      if (pc->IsNot(CT_PP_DEFINE))
+      // If we aren't on a 'define', then skip to the next token
+      if (pc->IsNot(E_Token::CT_PP_DEFINE))
       {
-         pc = pc->GetNextNc();
+         pc = pc->GetNext();
          continue;
       }
       // step past the 'define'
@@ -64,11 +85,11 @@ void align_preprocessor()
          break;
       }
       LOG_FMT(LALPP, "%s(%d): define (%s) on line %zu col %zu\n",
-              __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+              __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
 
       cur_as = &as;
 
-      if (pc->Is(CT_MACRO_FUNC))
+      if (pc->Is(E_Token::CT_MACRO_FUNC))
       {
          log_rule_B("align_pp_define_together");
 
@@ -78,10 +99,10 @@ void align_preprocessor()
          }
          // Skip to the close parenthesis
          pc = pc->GetNextNc(); // point to open (
-         pc = pc->GetNextType(CT_FPAREN_CLOSE, pc->GetLevel());
+         pc = pc->GetNextType(E_Token::CT_FPAREN_CLOSE, pc->GetLevel());
 
          LOG_FMT(LALPP, "%s(%d): jumped to (%s) on line %zu col %zu\n",
-                 __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+                 __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
       }
       // step to the value past the close parenthesis or the macro name
       pc = pc->GetNext();
@@ -100,9 +121,10 @@ void align_preprocessor()
       if (!pc->IsNewline())
       {
          LOG_FMT(LALPP, "%s(%d): align on '%s', line %zu col %zu\n",
-                 __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol());
+                 __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol());
 
          cur_as->Add(pc);
+         skip_budget = skip_cfg;
       }
    }
    as.End();

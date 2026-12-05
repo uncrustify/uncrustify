@@ -23,8 +23,8 @@ void align_left_shift()
 {
    LOG_FUNC_ENTRY();
 
-   Chunk      *start = Chunk::NullChunkPtr;
-   AlignStack as;
+   Chunk const *start = Chunk::NullChunkPtr;
+   AlignStack  as;
 
    as.Start(255);
 
@@ -39,7 +39,7 @@ void align_left_shift()
       else
       {
          char copy[1000];
-         LOG_FMT(LALIGN, "%s(%d): orig line is %zu, orig col is %zu, pc->Text() '%s'\n",
+         LOG_FMT(LALIGN, "%s(%d): orig line is %zu, orig col is %zu, text '%s'\n",
                  __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->ElidedText(copy));
       }
 
@@ -66,7 +66,7 @@ void align_left_shift()
       {
          // Ignore any deeper levels when aligning
       }
-      else if (pc->Is(CT_SEMICOLON))
+      else if (pc->Is(E_Token::CT_SEMICOLON))
       {
          // A semicolon at the same level flushes
          as.Flush();
@@ -76,7 +76,7 @@ void align_left_shift()
               && !pc->TestFlags(PCF_IN_TYPEDEF)
               && pc->IsString("<<"))
       {
-         if (pc->GetParentType() == CT_OPERATOR)
+         if (pc->GetParentType() == E_Token::CT_OPERATOR)
          {
             // Ignore operator<<
          }
@@ -89,7 +89,7 @@ void align_left_shift()
              *      cout
              *          << "something";
              */
-            Chunk *prev = pc->GetPrev();
+            Chunk const *prev = pc->GetPrev();
 
             if (  prev->IsNotNullChunk()
                && prev->IsNewline())
@@ -118,7 +118,7 @@ void align_left_shift()
           *      cout <<
           *          "something";
           */
-         Chunk *prev = pc->GetPrev();
+         Chunk const *prev = pc->GetPrev();
 
          if (  prev->IsNotNullChunk()
             && prev->IsNewline())

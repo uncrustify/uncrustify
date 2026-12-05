@@ -133,6 +133,22 @@ sp_before_assign                = ignore   # ignore/add/remove/force
 # Overrides sp_assign.
 sp_after_assign                 = ignore   # ignore/add/remove/force
 
+# Add or remove space around assignment operator '=', '+=', etc. inside the
+# control parens of a 'for' statement.
+#
+# Overrides sp_assign, sp_before_assign, sp_after_assign and sp_assign_default
+# when set to anything other than ignore.
+sp_for_assign                   = ignore   # ignore/add/remove/force
+
+# Add or remove space around operators '++', '--', '+=', etc. in the
+# increment expression of a 'for' statement (the third section, after the
+# second ';').
+#
+# Overrides sp_incdec, sp_assign, sp_for_assign, sp_before_assign,
+# sp_after_assign and sp_assign_default when set to anything other than
+# ignore.
+sp_for_increment                = ignore   # ignore/add/remove/force
+
 # Add or remove space in 'enum {'.
 #
 # Default: add
@@ -175,6 +191,19 @@ sp_bool                         = ignore   # ignore/add/remove/force
 
 # Add or remove space around compare operator '<', '>', '==', etc.
 sp_compare                      = ignore   # ignore/add/remove/force
+
+# Add or remove space around compare operator '<', '>', '==', etc. inside the
+# control parens of a 'for' statement.
+#
+# Overrides sp_compare when set to anything other than ignore.
+sp_for_compare                  = ignore   # ignore/add/remove/force
+
+# Add or remove space around compare operator '<', '>', '==', etc. inside the
+# control parens of statements other than 'for' (i.e. 'while',
+# 'do { } while', 'if', 'switch', etc.).
+#
+# Overrides sp_compare when set to anything other than ignore.
+sp_sparen_compare               = ignore   # ignore/add/remove/force
 
 # Add or remove space inside '(' and ')'.
 sp_inside_paren                 = ignore   # ignore/add/remove/force
@@ -305,6 +334,12 @@ sp_before_byref_func            = ignore   # ignore/add/remove/force
 # Add or remove space after a reference sign '&', if followed by an open
 # parenthesis, as in 'char& (*)()'.
 sp_byref_paren                  = ignore   # ignore/add/remove/force
+
+# Add or remove space before a ref-qualifier '&' or '&&' on a member function.
+sp_before_ref_qualifier         = ignore   # ignore/add/remove/force
+
+# Add or remove space after a ref-qualifier '&' or '&&' on a member function.
+sp_after_ref_qualifier          = ignore   # ignore/add/remove/force
 
 # Add or remove space between type and word. In cases where total removal of
 # whitespace would be a syntax error, a value of 'remove' is treated the same
@@ -746,6 +781,18 @@ sp_func_class_paren             = ignore   # ignore/add/remove/force
 # Add or remove space between a constructor without parameters or destructor
 # and '()'.
 sp_func_class_paren_empty       = ignore   # ignore/add/remove/force
+
+# Add or remove space between a C++17 deduction guide name and '('.
+# Falls back to sp_func_class_paren if set to ignore.
+sp_deduction_guide_paren        = ignore   # ignore/add/remove/force
+
+# Add or remove space between a C++17 deduction guide name and '()' if empty.
+# Falls back to sp_func_class_paren_empty if set to ignore.
+sp_deduction_guide_paren_empty  = ignore   # ignore/add/remove/force
+
+# Add or remove space around '->' in a C++17 deduction guide.
+# Falls back to sp_trailing_return if set to ignore.
+sp_deduction_guide_arrow        = ignore   # ignore/add/remove/force
 
 # Add or remove space after 'return'.
 #
@@ -1606,6 +1653,10 @@ indent_min_vbrace_open          = 0        # unsigned number
 # when indenting after virtual brace open and newline.
 indent_vbrace_open_on_tabstop   = false    # true/false
 
+# The number of columns to indent the body of an unbraced
+# if/for/while statement. If zero, use indent_columns.
+indent_unbraced_body            = 0        # unsigned number
+
 # How to indent after a brace followed by another token (not a newline).
 # true:  indent all contained lines to match the token
 # false: indent all contained lines to match the brace
@@ -1816,6 +1867,19 @@ nl_getset_brace                 = ignore   # ignore/add/remove/force
 
 # Add or remove newline between 'for' and '{'.
 nl_for_brace                    = ignore   # ignore/add/remove/force
+
+# Add or remove newline before assignment operator '=', '+=', etc. inside
+# the control parens of a 'for' statement.
+nl_for_assign                   = ignore   # ignore/add/remove/force
+
+# Add or remove newline before compare operator '<', '>', '==', etc. inside
+# the control parens of a 'for' statement.
+nl_for_compare                  = ignore   # ignore/add/remove/force
+
+# Add or remove newline before operators '++', '--', '+=', etc. in the
+# increment expression of a 'for' statement (the third section, after the
+# second ';').
+nl_for_increment                = ignore   # ignore/add/remove/force
 
 # Add or remove newline before the '{' of a 'catch' statement, as in
 # 'catch (decl) <here> {'.
@@ -2690,6 +2754,21 @@ align_number_right              = false    # true/false
 # Whether to keep whitespace not required for alignment.
 align_keep_extra_space          = false    # true/false
 
+# Maximum budget of empty lines to skip for all alignment spans.
+#  0: No budget (don't skip any empty lines) (default).
+# >0: Default budget of empty lines to skip between candidates.
+global_span_num_empty_lines     = 0        # unsigned number
+
+# Maximum budget of preprocessor lines to skip for all alignment spans.
+#  0: No budget (don't skip any preprocessor lines) (default).
+# >0: Default budget of preprocessor lines to skip between candidates.
+global_span_num_pp_lines        = 0        # unsigned number
+
+# Maximum budget of comment lines to skip for all alignment spans.
+#  0: No budget (don't skip any comment lines) (default).
+# >0: Default budget of comment lines to skip between candidates.
+global_span_num_cmt_lines       = 0        # unsigned number
+
 # Whether to align variable definitions in prototypes and functions.
 align_func_params               = false    # true/false
 
@@ -2697,6 +2776,30 @@ align_func_params               = false    # true/false
 #
 # 0: Don't align (default).
 align_func_params_span          = 0        # unsigned number
+
+# Maximum budget of empty lines to skip for align_func_params_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
+#
+# Default: -1
+align_func_params_span_num_empty_lines = -1       # number
+
+# Maximum budget of preprocessor lines to skip for align_func_params_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
+#
+# Default: -1
+align_func_params_span_num_pp_lines = -1       # number
+
+# Maximum budget of comment lines to skip for align_func_params_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
+#
+# Default: -1
+align_func_params_span_num_cmt_lines = -1       # number
 
 # The threshold for aligning function parameter definitions.
 # Use a negative number for absolute thresholds.
@@ -2721,6 +2824,30 @@ align_constr_value_thresh       = 0        # number
 # The gap for aligning constructor value.
 align_constr_value_gap          = 0        # unsigned number
 
+# Maximum budget of empty lines to skip for align_constr_value_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
+#
+# Default: -1
+align_constr_value_span_num_empty_lines = -1       # number
+
+# Maximum budget of preprocessor lines to skip for align_constr_value_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
+#
+# Default: -1
+align_constr_value_span_num_pp_lines = -1       # number
+
+# Maximum budget of comment lines to skip for align_constr_value_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
+#
+# Default: -1
+align_constr_value_span_num_cmt_lines = -1       # number
+
 # Whether to align parameters in single-line functions that have the same
 # name. The function names must already be aligned with each other.
 align_same_func_call_params     = false    # true/false
@@ -2736,6 +2863,30 @@ align_same_func_call_params_span = 0        # unsigned number
 #
 # 0: No limit (default).
 align_same_func_call_params_thresh = 0        # number
+
+# Maximum budget of empty lines to skip for align_same_func_call_params_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
+#
+# Default: -1
+align_same_func_call_params_span_num_empty_lines = -1       # number
+
+# Maximum budget of preprocessor lines to skip for align_same_func_call_params_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
+#
+# Default: -1
+align_same_func_call_params_span_num_pp_lines = -1       # number
+
+# Maximum budget of comment lines to skip for align_same_func_call_params_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
+#
+# Default: -1
+align_same_func_call_params_span_num_cmt_lines = -1       # number
 
 # The span for aligning variable definitions.
 #
@@ -2779,20 +2930,29 @@ align_var_def_attribute         = false    # true/false
 # Whether to align inline struct/enum/union variable definitions.
 align_var_def_inline            = false    # true/false
 
-# Number of empty lines to ignore in span calculation for align_var_def_span.
+# Maximum budget of empty lines to skip for align_var_def_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_def_span_num_empty_lines = 0        # unsigned number
+# Default: -1
+align_var_def_span_num_empty_lines = -1       # number
 
-# Number of preprocessor directive lines to ignore in span calculation for align_var_def_span.
+# Maximum budget of preprocessor lines to skip for align_var_def_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_def_span_num_pp_lines = 0        # unsigned number
+# Default: -1
+align_var_def_span_num_pp_lines = -1       # number
 
-# Number of comment-only lines to ignore in span calculation for align_var_def_span.
+# Maximum budget of comment lines to skip for align_var_def_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_def_span_num_cmt_lines = 0        # unsigned number
+# Default: -1
+align_var_def_span_num_cmt_lines = -1       # number
 
 # The span for aligning on '=' in assignments.
 #
@@ -2810,20 +2970,29 @@ align_assign_func_proto_span    = 0        # unsigned number
 # 0: No limit (default).
 align_assign_thresh             = 0        # number
 
-# Number of empty lines to ignore in span calculation for align_assign_span.
+# Maximum budget of empty lines to skip for align_assign_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_assign_span_num_empty_lines = 0        # unsigned number
+# Default: -1
+align_assign_span_num_empty_lines = -1       # number
 
-# Number of preprocessor directive lines to ignore in span calculation for align_assign_span.
+# Maximum budget of preprocessor lines to skip for align_assign_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_assign_span_num_pp_lines  = 0        # unsigned number
+# Default: -1
+align_assign_span_num_pp_lines  = -1       # number
 
-# Number of comment-only lines to ignore in span calculation for align_assign_span.
+# Maximum budget of comment lines to skip for align_assign_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_assign_span_num_cmt_lines = 0        # unsigned number
+# Default: -1
+align_assign_span_num_cmt_lines = -1       # number
 
 # Whether to align on the left most assignment when multiple
 # definitions are found on the same line.
@@ -2840,6 +3009,30 @@ align_braced_init_list_span     = 0        # unsigned number
 #
 # 0: No limit (default).
 align_braced_init_list_thresh   = 0        # number
+
+# Maximum budget of empty lines to skip for align_braced_init_list_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
+#
+# Default: -1
+align_braced_init_list_span_num_empty_lines = -1       # number
+
+# Maximum budget of preprocessor lines to skip for align_braced_init_list_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
+#
+# Default: -1
+align_braced_init_list_span_num_pp_lines = -1       # number
+
+# Maximum budget of comment lines to skip for align_braced_init_list_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
+#
+# Default: -1
+align_braced_init_list_span_num_cmt_lines = -1       # number
 
 # How to apply align_assign_span to function declaration "assignments", i.e.
 # 'virtual void foo() = 0' or '~foo() = {default|delete}'.
@@ -2860,40 +3053,58 @@ align_enum_equ_span             = 0        # unsigned number
 # 0: no limit (default).
 align_enum_equ_thresh           = 0        # number
 
-# Number of empty lines to ignore in span calculation for align_enum_equ_span.
+# Maximum budget of empty lines to skip for align_enum_equ_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_enum_equ_span_num_empty_lines = 0        # unsigned number
+# Default: -1
+align_enum_equ_span_num_empty_lines = -1       # number
 
-# Number of preprocessor directive lines to ignore in span calculation for align_enum_equ_span.
+# Maximum budget of preprocessor lines to skip for align_enum_equ_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_enum_equ_span_num_pp_lines = 0        # unsigned number
+# Default: -1
+align_enum_equ_span_num_pp_lines = -1       # number
 
-# Number of comment-only lines to ignore in span calculation for align_enum_equ_span.
+# Maximum budget of comment lines to skip for align_enum_equ_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_enum_equ_span_num_cmt_lines = 0        # unsigned number
+# Default: -1
+align_enum_equ_span_num_cmt_lines = -1       # number
 
 # The span for aligning class member definitions.
 #
 # 0: Don't align (default).
 align_var_class_span            = 0        # unsigned number
 
-# Number of empty lines to ignore in span calculation for align_var_class_span.
+# Maximum budget of empty lines to skip for align_var_class_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_class_span_num_empty_lines = 0        # unsigned number
+# Default: -1
+align_var_class_span_num_empty_lines = -1       # number
 
-# Number of preprocessor directive lines to ignore in span calculation for align_var_class_span.
+# Maximum budget of preprocessor lines to skip for align_var_class_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_class_span_num_pp_lines = 0        # unsigned number
+# Default: -1
+align_var_class_span_num_pp_lines = -1       # number
 
-# Number of comment-only lines to ignore in span calculation for align_var_class_span.
+# Maximum budget of comment lines to skip for align_var_class_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_class_span_num_cmt_lines = 0        # unsigned number
+# Default: -1
+align_var_class_span_num_cmt_lines = -1       # number
 
 # The threshold for aligning class member definitions.
 # Use a negative number for absolute thresholds.
@@ -2909,20 +3120,29 @@ align_var_class_gap             = 0        # unsigned number
 # 0: Don't align (default).
 align_var_struct_span           = 0        # unsigned number
 
-# Number of empty lines to ignore in span calculation for align_var_struct_span.
+# Maximum budget of empty lines to skip for align_var_struct_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_struct_span_num_empty_lines = 0        # unsigned number
+# Default: -1
+align_var_struct_span_num_empty_lines = -1       # number
 
-# Number of preprocessor directive lines to ignore in span calculation for align_var_struct_span.
+# Maximum budget of preprocessor lines to skip for align_var_struct_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_struct_span_num_pp_lines = 0        # unsigned number
+# Default: -1
+align_var_struct_span_num_pp_lines = -1       # number
 
-# Number of comment-only lines to ignore in span calculation for align_var_struct_span.
+# Maximum budget of comment lines to skip for align_var_struct_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_var_struct_span_num_cmt_lines = 0        # unsigned number
+# Default: -1
+align_var_struct_span_num_cmt_lines = -1       # number
 
 # The threshold for aligning struct/union member definitions.
 # Use a negative number for absolute thresholds.
@@ -2942,6 +3162,30 @@ align_struct_init_span          = 0        # unsigned number
 #
 # 0: Don't align (default).
 align_typedef_span              = 0        # unsigned number
+
+# Maximum budget of empty lines to skip for align_typedef_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
+#
+# Default: -1
+align_typedef_span_num_empty_lines = -1       # number
+
+# Maximum budget of preprocessor lines to skip for align_typedef_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
+#
+# Default: -1
+align_typedef_span_num_pp_lines = -1       # number
+
+# Maximum budget of comment lines to skip for align_typedef_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
+#
+# Default: -1
+align_typedef_span_num_cmt_lines = -1       # number
 
 # The minimum space between the type and the synonym of a typedef.
 align_typedef_gap               = 0        # unsigned number
@@ -2974,6 +3218,30 @@ align_typedef_amp_style         = 0        # unsigned number
 # 0: Don't align (default).
 align_right_cmt_span            = 0        # unsigned number
 
+# Maximum budget of empty lines to skip for align_right_cmt_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
+#
+# Default: -1
+align_right_cmt_span_num_empty_lines = -1       # number
+
+# Maximum budget of preprocessor lines to skip for align_right_cmt_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
+#
+# Default: -1
+align_right_cmt_span_num_pp_lines = -1       # number
+
+# Maximum budget of comment lines to skip for align_right_cmt_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
+#
+# Default: -1
+align_right_cmt_span_num_cmt_lines = -1       # number
+
 # Minimum number of columns between preceding text and a trailing comment in
 # order for the comment to qualify for being aligned. Must be non-zero to have
 # an effect.
@@ -2993,6 +3261,18 @@ align_right_cmt_same_level      = false    # true/false
 # 0: Ignore (default).
 align_right_cmt_at_col          = 0        # unsigned number
 
+# How to align a Doxygen 'after member' comment ('//!<', '///<', '/*!<' or
+# '/**<') alone on its line, continuing the trailing comment above it.
+#
+# 0: Usual comment indentation rules (default).
+# 1: Align with the comment it continues.
+# 2: Indent at the brace level.
+#
+# With 1 and 2, continuation lines count neither in align_right_cmt_span nor
+# in its budgets.
+# See documentation/align-right-cmt-doxygen-cont.txt.
+align_right_cmt_doxygen_cont    = 0        # unsigned number
+
 # The span for aligning function prototypes.
 #
 # 0: Don't align (default).
@@ -3005,20 +3285,29 @@ align_func_proto_span           = 0        # unsigned number
 # true:  continuation lines are not counted
 align_func_proto_span_ignore_cont_lines = false    # true/false
 
-# Number of empty lines to ignore in span calculation for align_func_proto_span.
+# Maximum budget of empty lines to skip for align_func_proto_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_func_proto_span_num_empty_lines = 0        # unsigned number
+# Default: -1
+align_func_proto_span_num_empty_lines = -1       # number
 
-# Number of preprocessor directive lines to ignore in span calculation for align_func_proto_span.
+# Maximum budget of preprocessor lines to skip for align_func_proto_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_func_proto_span_num_pp_lines = 0        # unsigned number
+# Default: -1
+align_func_proto_span_num_pp_lines = -1       # number
 
-# Number of comment-only lines to ignore in span calculation for align_func_proto_span.
+# Maximum budget of comment lines to skip for align_func_proto_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
 #
-# 0: Don't skip any lines (default).
-align_func_proto_span_num_cmt_lines = 0        # unsigned number
+# Default: -1
+align_func_proto_span_num_cmt_lines = -1       # number
 
 # How to consider (or treat) the '*' in the alignment of function prototypes.
 #
@@ -3094,6 +3383,30 @@ align_pp_define_together        = false    # true/false
 # =0: Don't align (default)
 # >0: Number of lines (including comments) between blocks
 align_pp_define_span            = 0        # unsigned number
+
+# Maximum budget of empty lines to skip for align_pp_define_span.
+#  -1: Use the global_span_num_empty_lines budget (default).
+#   0: No budget (don't skip any empty lines).
+#  >0: Skip up to this many empty lines between candidates.
+#
+# Default: -1
+align_pp_define_span_num_empty_lines = -1       # number
+
+# Maximum budget of preprocessor lines to skip for align_pp_define_span.
+#  -1: Use the global_span_num_pp_lines budget (default).
+#   0: No budget (don't skip any preprocessor lines).
+#  >0: Skip up to this many preprocessor lines between candidates.
+#
+# Default: -1
+align_pp_define_span_num_pp_lines = -1       # number
+
+# Maximum budget of comment lines to skip for align_pp_define_span.
+#  -1: Use the global_span_num_cmt_lines budget (default).
+#   0: No budget (don't skip any comment lines).
+#  >0: Skip up to this many comment lines between candidates.
+#
+# Default: -1
+align_pp_define_span_num_cmt_lines = -1       # number
 
 # The minimum space between label and value of a preprocessor define.
 align_pp_define_gap             = 0        # unsigned number
@@ -3819,7 +4132,7 @@ set_numbering_for_html_output   = false    # true/false
 #       `set BOOL __AND__ __OR__`
 #
 #     tokenTypes are defined in src/token_enum.h, use them without the
-#     'CT_' prefix: 'CT_BOOL' => 'BOOL'
+#     'E_Token::CT_' prefix: 'E_Token::CT_BOOL' => 'BOOL'
 #
 #
 # - Token(s) can be treated as type(s) with the 'type' option.

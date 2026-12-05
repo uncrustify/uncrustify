@@ -15,19 +15,19 @@
 void align_struct_initializers()
 {
    LOG_FUNC_ENTRY();
-   Chunk *pc = Chunk::GetHead();
+   Chunk const *pc = Chunk::GetHead();
 
    while (pc->IsNotNullChunk())
    {
-      Chunk *prev = pc->GetPrevNcNnl();
+      Chunk const *prev = pc->GetPrevNcNnl();
 
-      if (  prev->Is(CT_ASSIGN)
-         && (  pc->Is(CT_BRACE_OPEN)
+      if (  prev->Is(E_Token::CT_ASSIGN)
+         && (  pc->Is(E_Token::CT_BRACE_OPEN)
             || (  language_is_set(lang_flag_e::LANG_D)
-               && pc->Is(CT_SQUARE_OPEN))))
+               && pc->Is(E_Token::CT_SQUARE_OPEN))))
       {
          align_init_brace(pc);
       }
-      pc = pc->GetNextType(CT_BRACE_OPEN);
+      pc = pc->GetNextType(E_Token::CT_BRACE_OPEN);
    }
 } // align_struct_initializers

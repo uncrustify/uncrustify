@@ -24,8 +24,8 @@ void align_eigen_comma_init()
 {
    LOG_FUNC_ENTRY();
 
-   Chunk      *start = Chunk::NullChunkPtr;
-   AlignStack as;
+   Chunk const *start = Chunk::NullChunkPtr;
+   AlignStack  as;
 
    as.Start(255);
 
@@ -58,7 +58,7 @@ void align_eigen_comma_init()
       {
          // Ignore any deeper levels when aligning
       }
-      else if (pc->Is(CT_SEMICOLON))
+      else if (pc->Is(E_Token::CT_SEMICOLON))
       {
          // A semicolon at the same level flushes
          as.Flush();
@@ -68,7 +68,7 @@ void align_eigen_comma_init()
               && !pc->TestFlags(PCF_IN_TYPEDEF)
               && pc->IsString("<<"))
       {
-         if (pc->GetParentType() == CT_OPERATOR)
+         if (pc->GetParentType() == E_Token::CT_OPERATOR)
          {
             // Ignore operator<<
          }
@@ -81,7 +81,7 @@ void align_eigen_comma_init()
              *      cout
              *          << "something";
              */
-            Chunk *prev = pc->GetPrev();
+            Chunk const *prev = pc->GetPrev();
 
             if (  prev->IsNotNullChunk()
                && prev->IsNewline())
@@ -99,10 +99,10 @@ void align_eigen_comma_init()
       }
       else if (!as.m_aligned.Empty())
       {
-         Chunk *prev = pc->GetPrev();
+         Chunk const *prev = pc->GetPrev();
 
          if (  prev->IsNewline()
-            && pc->GetPrevNcNnl()->Is(CT_COMMA))
+            && pc->GetPrevNcNnl()->Is(E_Token::CT_COMMA))
          {
             log_rule_B("align_eigen_comma_init");
             as.Add(pc);

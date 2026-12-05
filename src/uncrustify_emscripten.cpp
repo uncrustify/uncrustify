@@ -47,7 +47,6 @@
 
 #if defined (__linux__)
 
-
 #include "keywords.h"
 #include "log_levels.h"
 #include "logger.h"
@@ -789,7 +788,7 @@ EMSCRIPTEN_BINDINGS(MainModule)
 
    enum_<E_Token>("TokenType")
       .value("NONE", E_Token::CT_NONE)
-      .value("EOF", E_Token::CT_EOF)
+      .value("EOFILE", E_Token::CT_EOF)
       .value("UNKNOWN", E_Token::CT_UNKNOWN)
       .value("JUNK", E_Token::CT_JUNK)
       .value("WHITESPACE", E_Token::CT_WHITESPACE)
@@ -829,6 +828,9 @@ EMSCRIPTEN_BINDINGS(MainModule)
       .value("SIZEOF", E_Token::CT_SIZEOF)
       .value("DECLTYPE", E_Token::CT_DECLTYPE)
       .value("RETURN", E_Token::CT_RETURN)
+      .value("CO_AWAIT", E_Token::CT_CO_AWAIT)
+      .value("CO_YIELD", E_Token::CT_CO_YIELD)
+      .value("CO_RETURN", E_Token::CT_CO_RETURN)
       .value("BREAK", E_Token::CT_BREAK)
       .value("UNION", E_Token::CT_UNION)
       .value("GOTO", E_Token::CT_GOTO)
@@ -983,6 +985,7 @@ EMSCRIPTEN_BINDINGS(MainModule)
       .value("CPP_LAMBDA", E_Token::CT_CPP_LAMBDA)
       .value("CPP_LAMBDA_RET", E_Token::CT_CPP_LAMBDA_RET)
       .value("TRAILING_RET", E_Token::CT_TRAILING_RET)
+      .value("DEDUCTION_GUIDE", E_Token::CT_DEDUCTION_GUIDE)
       .value("BIT_COLON", E_Token::CT_BIT_COLON)
       .value("OC_DYNAMIC", E_Token::CT_OC_DYNAMIC)
       .value("OC_END", E_Token::CT_OC_END)

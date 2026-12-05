@@ -22,7 +22,7 @@
  * b. if/while/switch/for/etc ") {"
  * d. else "} else {"
  */
-void setup_newline_add(Chunk *prev, Chunk *nl, Chunk *next)
+void setup_newline_add(Chunk *prev, Chunk *nl, Chunk const *next)
 {
    LOG_FUNC_ENTRY();
 
@@ -39,6 +39,7 @@ void setup_newline_add(Chunk *prev, Chunk *nl, Chunk *next)
    nl->SetPpLevel(prev->GetPpLevel());
    nl->SetBraceLevel(prev->GetBraceLevel());
    nl->SetPpLevel(prev->GetPpLevel());
+   nl->SetType(E_Token::CT_NEWLINE);                            // Issue #4550-A:02
    nl->SetNlCount(1);
    nl->SetFlags((prev->GetFlags() & PCF_COPY_FLAGS) & ~PCF_IN_PREPROC);
    nl->SetOrigCol(prev->GetOrigColEnd());
@@ -52,12 +53,10 @@ void setup_newline_add(Chunk *prev, Chunk *nl, Chunk *next)
 
    if (nl->TestFlags(PCF_IN_PREPROC))
    {
-      nl->SetType(CT_NL_CONT);
-      nl->Str() = "\\\n";
+      nl->SetType(E_Token::CT_NL_CONT);
    }
    else
    {
-      nl->SetType(CT_NEWLINE);
-      nl->Str() = "\n";
+      nl->SetType(E_Token::CT_NEWLINE);
    }
 } // setup_newline_add

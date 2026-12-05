@@ -31,7 +31,7 @@ Chunk *newline_add_after(Chunk *pc)
       return(next);
    }
    LOG_FMT(LNEWLINE, "%s(%d): '%s' on line %zu",
-           __func__, __LINE__, pc->Text(), pc->GetOrigLine());
+           __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine());
    log_func_stack_inline(LNEWLINE);
 
    Chunk nl;
@@ -60,8 +60,8 @@ Chunk *newline_add_before(Chunk *pc)
       // Already has a newline before this chunk
       return(prev);
    }
-   LOG_FMT(LNEWLINE, "%s(%d): Text() '%s', on orig line is %zu, orig col is %zu, pc column is %zu",
-           __func__, __LINE__, pc->Text(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetColumn());
+   LOG_FMT(LNEWLINE, "%s(%d): text '%s', on orig line is %zu, orig col is %zu, pc column is %zu",
+           __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetColumn());
    log_func_stack_inline(LNEWLINE);
 
    setup_newline_add(prev, &nl, pc);
@@ -81,15 +81,15 @@ Chunk *newline_add_between(Chunk *start, Chunk *end)
 
    if (  start->IsNullChunk()
       || end->IsNullChunk()
-      || end->Is(CT_IGNORED))
+      || end->Is(E_Token::CT_IGNORED))
    {
       return(Chunk::NullChunkPtr);
    }
-   LOG_FMT(LNEWLINE, "%s(%d): start->Text() is '%s', type is %s, orig line is %zu, orig col is %zu\n",
-           __func__, __LINE__, start->Text(), get_token_name(start->GetType()),
+   LOG_FMT(LNEWLINE, "%s(%d): start->text is '%s', type is %s, orig line is %zu, orig col is %zu\n",
+           __func__, __LINE__, start->GetLogText(), get_token_name(start->GetType()),
            start->GetOrigLine(), start->GetOrigCol());
-   LOG_FMT(LNEWLINE, "%s(%d): and end->Text() is '%s', orig line is %zu, orig col is %zu\n  ",
-           __func__, __LINE__, end->Text(), end->GetOrigLine(), end->GetOrigCol());
+   LOG_FMT(LNEWLINE, "%s(%d): and end->text is '%s', orig line is %zu, orig col is %zu\n  ",
+           __func__, __LINE__, end->GetLogText(), end->GetOrigLine(), end->GetOrigCol());
    log_func_stack_inline(LNEWLINE);
 
    // Back-up check for one-liners (should never be true!)
@@ -114,7 +114,7 @@ Chunk *newline_add_between(Chunk *start, Chunk *end)
     * If the second one is a brace open, then check to see
     * if a comment + newline follows
     */
-   if (end->Is(CT_BRACE_OPEN))
+   if (end->Is(E_Token::CT_BRACE_OPEN))
    {
       Chunk *pc = end->GetNext();
 
@@ -125,7 +125,7 @@ Chunk *newline_add_between(Chunk *start, Chunk *end)
          if (pc->IsNewline())
          {
             // are there some more (comment + newline)s ?
-            Chunk *pc1 = end->GetNextNcNnl();
+            Chunk const *pc1 = end->GetNextNcNnl();
 
             if (!pc1->IsNewline())
             {

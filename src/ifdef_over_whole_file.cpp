@@ -39,8 +39,8 @@ bool ifdef_over_whole_file()
 
    for (Chunk *pc = Chunk::GetHead(); pc->IsNotNullChunk(); pc = pc->GetNext())
    {
-      LOG_FMT(LNOTE, "%s(%d): pc->pp level is %zu, pc orig line is %zu, orig col is %zu, pc->Text() is '%s'\n",
-              __func__, __LINE__, pc->GetPpLevel(), pc->GetOrigLine(), pc->GetOrigCol(), pc->Text());
+      LOG_FMT(LNOTE, "%s(%d): pc->pp level is %zu, pc orig line is %zu, orig col is %zu, text is '%s'\n",
+              __func__, __LINE__, pc->GetPpLevel(), pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
 
       if (pc->IsCommentOrNewline())
       {
@@ -50,24 +50,42 @@ bool ifdef_over_whole_file()
       if (IFstage == 0)                   // 0 is BEGIN
       {
          // Check the first preprocessor, make sure it is an #if type
-         if (pc->IsNot(CT_PREPROC))
+         if (pc->IsNot(E_Token::CT_PREPROC))
          {
             break;
          }
-         Chunk *next = pc->GetNext();
+         Chunk const *next = pc->GetNext();
 
-         if (  next->IsNullChunk()
-            || next->IsNot(CT_PP_IF))
+         if (next->IsNullChunk())
          {
             break;
          }
-         IFstage  = 1;                      // 1 is CT_PP_IF found
+
+         if (next->Is(E_Token::CT_PP_PRAGMA))
+         {
+            // '#pragma once' is an equivalent to an include guard, so it may
+            // precede the '#if' of a classic guard: skip it and keep looking
+            Chunk *arg = next->GetNextNcNnl(E_Scope::PREPROC);
+
+            if (arg->IsString("once"))
+            {
+               pc = arg;
+               continue;
+            }
+            break;
+         }
+
+         if (next->IsNot(E_Token::CT_PP_IF))
+         {
+            break;
+         }
+         IFstage  = 1;                      // 1 is E_Token::CT_PP_IF found
          start_pp = pc;
       }
-      else if (IFstage == 1)                // 1 is CT_PP_IF found
+      else if (IFstage == 1)                // 1 is E_Token::CT_PP_IF found
       {
          // Scan until a preprocessor at level 0 is found - the close to the #if
-         if (pc->Is(CT_PREPROC))
+         if (pc->Is(E_Token::CT_PREPROC))
          {
             if (pc->GetPpLevel() == 0)
             {
@@ -80,7 +98,7 @@ bool ifdef_over_whole_file()
       else if (IFstage == 2)
       {
          // We should only see the rest of the preprocessor
-         if (  pc->Is(CT_PREPROC)
+         if (  pc->Is(E_Token::CT_PREPROC)
             || !pc->TestFlags(PCF_IN_PREPROC))
          {
             IFstage = 0;

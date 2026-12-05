@@ -26,26 +26,72 @@ For each supported span option, three filter options may be available:
   <span_name>_num_cmt_lines    - Number of comment-only lines to skip
   <span_name>_num_pp_lines     - Number of preprocessor lines to skip
 
-All filter options default to 0 (disabled), preserving original behavior of <span_name>.
+Each specific filter option defaults to -1, which means "inherit from global".
 
-If <span_name> is set to 0, none of these options are used, as span alignment is disabled.
+
+Global Defaults & Priority
+--------------------------
+
+To avoid repeating the same settings for every alignment type, you can define
+a default "budget" for all spans at once using these three global options:
+
+  global_span_num_empty_lines  - Default empty lines to skip (default: 0)
+  global_span_num_cmt_lines    - Default comment-only lines to skip (default: 0)
+  global_span_num_pp_lines     - Default preprocessor lines to skip (default: 0)
+
+The actual budget used by a span is determined by this priority logic:
+
+  Value | Effect      | Description
+  ------|-------------|---------------------------------------------------------
+   -1   | INHERIT     | Uses the value from the global_span_num_xxx option.
+    0   | DISABLE     | No lines of this type are skipped (ignores the global).
+  >= 1  | OVERRIDE    | Skips up to this many lines (ignores the global).
+
+
+Example Configuration:
+----------------------
+
+  # 1. Setup global policy: skip 1 empty line and 1 PP directive everywhere
+  global_span_num_empty_lines = 1
+  global_span_num_pp_lines    = 1
+
+  # 2. Variable definitions: stricter than global (disable empty line skipping)
+  align_var_def_span_num_empty_lines = 0
+
+  # 3. Function prototypes: more relaxed (skip up to 3 comment lines)
+  align_func_proto_span_num_cmt_lines = 3
+
+  # Result:
+  # - var_def uses: empty=0, PP=1 (inherited), cmt=0 (inherited)
+  # - func_proto uses: empty=1 (inherited), PP=1 (inherited), cmt=3
+  # - all other spans use the global defaults (empty=1, PP=1, cmt=0)
+
 
 Currently Supported Spans
 -------------------------
 
 The following span options currently support line filters:
 
-  +--------------------------+-----------------------------------------------+
-  | Span Option              | Purpose                                       |
-  +--------------------------+-----------------------------------------------+
-  | align_var_def_span       | Local variable definitions in functions       |
-  | align_var_class_span     | Member variables in classes                   |
-  | align_var_struct_span    | Member variables in structs/unions            |
-  | align_func_proto_span    | Function prototypes/declarations              |
-  | align_assign_span        | Equal sign alignment for variables,           |
-  |                          | functions declarations and default parameters |
-  | align_enum_equ_span      | Equal sign alignment in enums                 |
-  +--------------------------+-----------------------------------------------+
+  +----------------------------------+-----------------------------------------------+
+  | Span Option                      | Purpose                                       |
+  +----------------------------------+-----------------------------------------------+
+  | align_var_def_span               | Local variable definitions in functions       |
+  | align_var_class_span             | Member variables in classes                   |
+  | align_var_struct_span            | Member variables in structs/unions            |
+  | align_func_proto_span            | Function prototypes/declarations              |
+  | align_func_params_span           | Function parameters within a definition       |
+  | align_typedef_span               | Typedef statements                            |
+  | align_assign_span                | Equal sign alignment for variables,           |
+  |                                  | functions declarations and default parameters |
+  | align_enum_equ_span              | Equal sign alignment in enums                 |
+  | align_constr_value_span          | Constructor member initializer values (C++)   |
+  | align_same_func_call_params_span | Parameters in same-name single-line           |
+  |                                  | function/method calls                         |
+  | align_braced_init_list_span      | Braced initializer list alignment (C++)       |
+  | align_right_cmt_span             | Trailing (right-side) comment alignment       |
+  | align_pp_define_span             | Preprocessor define body alignment            |
+  +----------------------------------+-----------------------------------------------+
+
 
 Each of these has the three associated filter options. For example:
   - align_var_def_span_num_empty_lines
@@ -114,6 +160,54 @@ Configuration:
 Result:
   - First 3 members align because #ifdef/#endif lines are skipped.
   - Last member does not align because no empty lines are allowed and span=1.
+
+
+Example: Function Parameters Alignment
+---------------------------------------
+
+Code with preprocessor directives between parameters:
+
+    void process(int            param1,
+                 #ifdef FEATURE_A
+                 double         param2,
+                 #endif
+                 unsigned long  param3
+                );
+
+Configuration:
+    align_func_params_span               = 1
+    align_func_params_span_num_pp_lines  = 1
+
+Result: param1, param2 and param3 all align because:
+  - Between param1 and param2, 1 PP line (#ifdef) is skipped (budget: 1)
+  - Between param2 and param3, 1 PP line (#endif) is skipped (budget: 1)
+
+Note: This also works when the function is nested inside a namespace,
+class, or struct. PP directives like #define that appear at a lower
+nesting level are correctly handled.
+
+
+Example: Typedef Alignment
+--------------------------
+
+Code with preprocessor directives between typedefs:
+
+    typedef VeryLongTypeName TypeAlias1;
+    #ifdef FEATURE_A
+    typedef int              TypeAlias2;
+    #endif
+
+    typedef double           TypeAlias3;
+
+Configuration:
+    align_typedef_span               = 1
+    align_typedef_span_num_pp_lines  = 1
+
+Result:
+  - TypeAlias1 and TypeAlias2 align because the #ifdef line is skipped
+    (budget: 1).
+  - TypeAlias3 does not align because the empty line after #endif breaks
+    the span (no empty line budget configured).
 
 
 Multi-Line Comments
@@ -194,3 +288,52 @@ See Also
 
 - documentation/align-thresholds.txt - Span and threshold concepts
 - etc/defaults.cfg - All options with default values
+
+-------------------------------------------------
+(historical) Implementation notes about `align_pp_define_span`
+-------------------------------------------------
+
+The original `align_preprocessor()` loop called `pc->GetNextNc()` to skip
+past comments.  This made it impossible to count comment lines individually.
+The loop now advances token-by-token with `pc->GetNext()` and processes
+`CT_NEWLINE` and comment chunks through `GetNlCountFiltered()`, exactly as
+other recently-updated alignment families do.  The budget is reset
+(`skip_budget = skip_cfg`) each time a `#define` candidate is added to the
+alignment stack, so each pair of adjacent defines starts with a fresh budget.
+
+Both the value-macro stack (`as`) and the function-macro stack (`asf`) share
+the same budget, consistent with the fact that they share the same span.
+
+A new `pp_excludes_define` flag has been added to `LineSkipConfig`.
+When set (as it is in the preprocessor aligner), `CT_PP_DEFINE` tokens are
+**not** counted as PP lines in `GetNlCountFiltered()`.  This is necessary
+because `CT_PP_DEFINE` is also `IsPreproc()`, so without this flag the
+newline immediately before any `#define` would consume one unit of the
+`pp_lines` budget — making the effective budget for non-`#define` PP
+directives (`#ifdef`, `#endif`, `#pragma`, …) one less than the configured
+value.  The flag defaults to `false` for all other alignment families, so
+their behaviour is unchanged.
+
+Behavioral change
+-----------------
+
+Switching from `GetNextNc()` to `GetNext()` has a side effect on **multi-line
+block comments** (`/* ... */` spanning several lines) that appear between
+`#define` groups when `align_pp_define_span > 0`.
+
+Previously only the two surrounding newlines (before and after the comment
+block) were counted toward the span; the internal newlines of the comment were
+invisible to the span counter.  Now those internal newlines are also counted.
+
+Impact by case:
+
+| Situation | Behavior |
+|-----------|----------|
+| `align_pp_define_span = 0` (the default) | **No change** — alignment is disabled |
+| Single-line comments (`//` or `/* */` on one line) | **No change** — `GetNlCount()` returns 0 for such chunks |
+| Multi-line `/* ... */` with `align_pp_define_span > 0` | **Changed** — internal newlines now count toward the span |
+
+Users who relied on multi-line block comments being "transparent" to the span
+counter can restore the previous behaviour by setting
+`align_pp_define_span_num_cmt_lines` to an appropriate budget, or by raising
+the span value.

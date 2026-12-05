@@ -17,13 +17,14 @@ void newline_end_newline(Chunk *br_close)
 {
    LOG_FUNC_ENTRY();
 
-   Chunk *next = br_close->GetNext();
-   Chunk nl;
+   Chunk const *next = br_close->GetNext();
+   Chunk       nl;
 
    if (!next->IsCommentOrNewline())
    {
       nl.SetOrigLine(br_close->GetOrigLine());
       nl.SetOrigCol(br_close->GetOrigCol());
+      nl.SetType(E_Token::CT_NEWLINE);
       nl.SetNlCount(1);
       nl.SetPpLevel(0);
       nl.SetFlags((br_close->GetFlags() & PCF_COPY_FLAGS) & ~PCF_IN_PREPROC);
@@ -37,17 +38,15 @@ void newline_end_newline(Chunk *br_close)
 
       if (nl.TestFlags(PCF_IN_PREPROC))
       {
-         nl.SetType(CT_NL_CONT);
-         nl.Str() = "\\\n";
+         nl.SetType(E_Token::CT_NL_CONT);
       }
       else
       {
-         nl.SetType(CT_NEWLINE);
-         nl.Str() = "\n";
+         nl.SetType(E_Token::CT_NEWLINE);
       }
       MARK_CHANGE();
       LOG_FMT(LNEWLINE, "%s(%d): %zu:%zu add newline after '%s'\n",
-              __func__, __LINE__, br_close->GetOrigLine(), br_close->GetOrigCol(), br_close->Text());
+              __func__, __LINE__, br_close->GetOrigLine(), br_close->GetOrigCol(), br_close->GetLogText());
       nl.CopyAndAddAfter(br_close);
    }
 } // newline_end_newline

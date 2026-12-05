@@ -10,7 +10,7 @@
 #ifndef ALIGN_TOOLS_H_INCLUDED
 #define ALIGN_TOOLS_H_INCLUDED
 
-#include <cstddef>
+#include <cstddef>      // to get size_t
 
 class Chunk;
 
@@ -19,7 +19,7 @@ class Chunk;
  * @brief return the chunk the follows after a C array
  *
  * The provided chunk is considered an array if it is an opening square
- * (CT_SQUARE_OPEN) and the matching close is followed by an equal sign '='
+ * (E_Token::CT_SQUARE_OPEN) and the matching close is followed by an equal sign '='
  *
  * Example:                  array[25] = 12;
  *                               /|\     /|\
@@ -32,7 +32,7 @@ class Chunk;
  * @return the chunk after the '=' if the check succeeds
  * @return Chunk::NullChunkPtr in all other cases
  */
-Chunk *skip_c99_array(Chunk *sq_open);
+Chunk *skip_c99_array(Chunk const *sq_open);
 
 /**
  * Scans a line for stuff to align on.
