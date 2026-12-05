@@ -26,6 +26,7 @@
 #include "align/trailing_comments.h"
 #include "align/typedefs.h"
 #include "align/var_def_brace.h"
+#include "indent.h"
 #include "log_rules.h"
 
 
@@ -111,6 +112,8 @@ using namespace uncrustify;
 void align_all()
 {
    LOG_FUNC_ENTRY();
+
+   const size_t old_moved_func_params_lines = get_moved_func_params_lines();
 
    if (options::align_typedef_span() > 0)
    {
@@ -207,20 +210,32 @@ void align_all()
       align_asm_colon();
    }
 
+   if (options::align_same_func_call_params())
+   {
+      // Align parameters in function call
+      // Done before the indent_text() below, which would change its input
+      log_rule_B("align_same_func_call_params");
+      align_same_func_call_params();
+   }
+
    if (  options::align_func_params()
       || options::align_func_params_span() > 0)
    {
       // Align variable definitions in function prototypes
       log_rule_B("align_func_params");
       log_rule_B("align_func_params_span");
-      align_func_params();
-   }
 
-   if (options::align_same_func_call_params())
-   {
-      // Align parameters in function call
-      log_rule_B("align_same_func_call_params");
-      align_same_func_call_params();
+      // The aligners above (align_func_proto, align_typedefs, align_var_def...)
+      // may have moved the first line of a multi-line prototype, but not its
+      // continuation lines, which keep their old column until the next
+      // indent_text(). The span/thresh checks of align_func_params() would then
+      // compare stale columns, and the result would depend on whether the input
+      // was already aligned (non-idempotent output). Re-indent in this case only.
+      if (get_moved_func_params_lines() != old_moved_func_params_lines)
+      {
+         indent_text();
+      }
+      align_func_params();
    }
    // Just in case something was aligned out of order... do it again
    quick_align_again();

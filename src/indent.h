@@ -46,4 +46,13 @@ void indent_to_column(Chunk *pc, size_t column);
 void align_to_column(Chunk *pc, size_t column);
 
 
+/**
+ * Returns how many times align_to_column() has moved a line that ends inside
+ * the parameter list of a prototype handled by align_func_params().
+ * The continuation lines of such a prototype keep their old column until the
+ * next indent_text().
+ */
+size_t get_moved_func_params_lines();
+
+
 #endif /* INDENT_H_INCLUDED */

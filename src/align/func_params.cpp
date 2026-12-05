@@ -21,6 +21,17 @@ constexpr static auto LCURRENT = LALIGN;
 using namespace uncrustify;
 
 
+bool is_func_params_paren(const Chunk *pc)
+{
+   return(  pc->Is(E_Token::CT_FPAREN_OPEN)
+         && (  pc->GetParentType() == E_Token::CT_FUNC_PROTO
+            || pc->GetParentType() == E_Token::CT_FUNC_DEF
+            || pc->GetParentType() == E_Token::CT_FUNC_CLASS_PROTO
+            || pc->GetParentType() == E_Token::CT_FUNC_CLASS_DEF
+            || pc->GetParentType() == E_Token::CT_TYPEDEF));
+}
+
+
 Chunk *align_func_param(Chunk *start)
 {
    LOG_FUNC_ENTRY();
@@ -219,12 +230,7 @@ void align_func_params()
               __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(),
               get_token_name(pc->GetType()), get_token_name(pc->GetParentType()));
 
-      if (  pc->IsNot(E_Token::CT_FPAREN_OPEN)
-         || (  pc->GetParentType() != E_Token::CT_FUNC_PROTO
-            && pc->GetParentType() != E_Token::CT_FUNC_DEF
-            && pc->GetParentType() != E_Token::CT_FUNC_CLASS_PROTO
-            && pc->GetParentType() != E_Token::CT_FUNC_CLASS_DEF
-            && pc->GetParentType() != E_Token::CT_TYPEDEF))
+      if (!is_func_params_paren(pc))
       {
          continue;
       }
