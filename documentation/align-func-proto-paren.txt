@@ -1,0 +1,109 @@
+===============================================================================
+Aligning the Open Parenthesis of Function Prototypes
+===============================================================================
+
+align_func_proto_paren = true aligns the open parentheses of the function
+prototypes, in addition to their names (align_func_proto_span):
+
+  align_func_proto_paren = false          align_func_proto_paren = true
+
+  class Shape                             class Shape
+  {                                       {
+  public:                                 public:
+      Shape();                                Shape         ();
+      explicit Shape(int sides);              explicit Shape(int sides);
+      virtual ~Shape();                       virtual ~Shape();
+
+      double             area() const;        double             area     () const;
+      const std::string& name() const;        const std::string& name     () const;
+      Shape&             operator=(...);      Shape&             operator=(...);
+      void               move(int dx,         void               move     (int dx,
+                              int dy);                                     int dy);
+  };                                      };
+
+(with indent_columns = 4, indent_class = true, align_func_proto_span = 3 and
+align_on_operator = true)
+
+
+What is aligned
+---------------
+
+- The prototypes, and the definitions with align_single_line_func = true.
+  With align_single_line_brace = true, the braces are aligned after the
+  moved parameter lists (here also with nl_func_leave_one_liners and
+  nl_class_leave_one_liners = true):
+
+    struct Counter
+    {
+        Counter() {}
+        int  get  () const { return value; }
+        void reset()       { value = 0; }
+    };
+
+- The constructors and destructors (also '= default' and '= delete'), in
+  their own groups (see Groups).
+- Operators: the '(' after 'operator*' (use align_on_operator = true).
+- Template arguments are skipped: in 'T get<T>(int i);', the '(' after them
+  is aligned.
+
+Not aligned:
+
+- A function after another declaration on the same line: in
+  'int a(); int bb();', neither the name nor the '(' of 'bb'.  After a
+  constructor ('S(); int bb();'), 'bb' also loses the name alignment it
+  has without this option.
+- An open parenthesis on another line than the function name.
+- Constructor calls, such as 'Point p(1, 2);'.
+- The D template functions, with two parameter lists ('T get(T)(int i);'),
+  and the constructors and destructors of D and Java, which the tokenizer
+  does not take for functions.
+
+The option does nothing when align_mix_var_proto = true.
+
+
+Groups
+------
+
+The open parentheses are grouped like the names, with align_func_proto_span
+and its budgets align_func_proto_span_num_{empty,pp,cmt}_lines (see
+align-span-line-filters.txt).  With this option, the newlines inside
+parentheses or template angle brackets do not count for the span, for the
+names too.  The groups can still differ from the ones of the names:
+
+- align_func_proto_thresh is checked on the columns of the parentheses (and
+  of the braces).
+- A prototype with its parenthesis on the next line is only in the group
+  of the names.
+
+The constructors and destructors are grouped separately, with their own
+budgets.  A constructor line does not break a group of functions, and vice
+versa, but it counts as a line for the span:
+
+    class Point                              (align_func_proto_span = 2)
+    {
+    public:
+        int           x   () const;
+        Point(int x, int y);
+        unsigned long hash() const;
+    };
+
+
+Space before the open parenthesis
+---------------------------------
+
+The space after the longest name of a group is set by the option for the
+space before the parenthesis (sp_func_proto_paren, sp_func_def_paren, ...),
+with at least align_func_proto_paren_gap spaces.  'ignore' is treated as
+'remove' ('force' after a comment): otherwise the spaces added by the
+alignment would be kept on the next run and could change the groups.  For
+the same reason, with align_single_line_brace = true, 'ignore' before an
+aligned brace is treated as 'force'.
+
+
+Limitations
+-----------
+
+The output can change on the next run with code_width (when a line made
+longer by the alignment is split), with align_keep_extra_space = true, and
+with indent_func_def_param_paren_pos_threshold (when the parenthesis moves
+across the threshold, as already with the alignment of the names).
