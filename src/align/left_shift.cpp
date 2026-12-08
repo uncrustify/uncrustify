@@ -66,9 +66,12 @@ void align_left_shift()
       {
          // Ignore any deeper levels when aligning
       }
-      else if (pc->Is(E_Token::CT_SEMICOLON))
+      else if (  pc->Is(E_Token::CT_SEMICOLON)
+              || (  pc->Is(E_Token::CT_COMMA)
+                 && start->IsNotNullChunk()
+                 && pc->GetLevel() == start->GetLevel()))
       {
-         // A semicolon at the same level flushes
+         // A semicolon, or a comma at the same level, ends the expression and flushes
          as.Flush();
          start = Chunk::NullChunkPtr;
       }
