@@ -40,8 +40,8 @@ What is aligned
         void reset()       { value = 0; }
     };
 
-- The constructors and destructors (also '= default' and '= delete'), in
-  their own groups (see Groups).
+- The constructors and destructors (also '= default' and '= delete'), as
+  set by align_func_proto_paren_ctor (see Groups).
 - Operators: the '(' after 'operator*' (use align_on_operator = true).
 - Template arguments are skipped: in 'T get<T>(int i);', the '(' after them
   is aligned.
@@ -75,17 +75,28 @@ names too.  The groups can still differ from the ones of the names:
 - A prototype with its parenthesis on the next line is only in the group
   of the names.
 
-The constructors and destructors are grouped separately, with their own
-budgets.  A constructor line does not break a group of functions, and vice
-versa, but it counts as a line for the span:
+The constructors and destructors depend on align_func_proto_paren_ctor:
 
-    class Point                              (align_func_proto_span = 2)
-    {
-    public:
-        int           x   () const;
-        Point(int x, int y);
-        unsigned long hash() const;
-    };
+- 0 (default): they are grouped separately, with their own budgets.  A
+  constructor line does not break a group of functions, and vice versa, but
+  it counts as a line for the span.
+- 1: they are in the groups of the other functions, also for the braces
+  and the budgets, and their names are aligned with the function names
+  (the '~' of a destructor too).
+- 2: neither their parentheses nor their braces are aligned, and they do
+  not reset the budgets.
+
+    align_func_proto_paren_ctor = 0          align_func_proto_paren_ctor = 1
+
+    class Point                              class Point
+    {                                        {
+    public:                                  public:
+        int           x   () const;              int           x    () const;
+        Point(int x, int y);                                   Point(int x, int y);
+        unsigned long hash() const;              unsigned long hash () const;
+    };                                       };
+
+(with indent_class = true and align_func_proto_span = 2)
 
 
 Space before the open parenthesis
