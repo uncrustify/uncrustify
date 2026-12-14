@@ -7,11 +7,13 @@ int main(void)
 
 	do
 	{
-	}while(true);
+	}
+	while(true);
 
 	do
 	{
-	}while(true);
+	}
+	while(true);
 
 	do
 	{
@@ -20,7 +22,8 @@ int main(void)
 
 	do
 	{
-	}while(true);
+	}
+	while(true);
 
 	do
 	{
@@ -63,11 +66,13 @@ int main(void)
 
 	do      {
 		x++;
-	}while(true);
+	}
+	while(true);
 
 	do          {
 		x++;
-	}while(true);
+	}
+	while(true);
 
 	do{
 		x++;
@@ -76,7 +81,8 @@ int main(void)
 
 	do       {
 		x++;
-	}while(true);
+	}
+	while(true);
 
 	do{
 		x++;
@@ -112,11 +118,13 @@ int main(void)
 
 	/* comment */ do     {
 		x++;
-	} while(true);
+	}
+	while(true);
 
 	do     { // comment
 		x++;
-	}while(true);
+	}
+	while(true);
 
 	do{ // comment
 		x++;

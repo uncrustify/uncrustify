@@ -305,13 +305,29 @@ void rewrite_infinite_loops()
             Chunk *top    = pc;
             Chunk *bottom = end_brace;
 
+            bool  add_nl_before_while = false;
+
             if (bottom->Is(E_Token::CT_VBRACE_CLOSE))
             {
-               // Insert a new line before the new 'while' keyword
-               newline_add_before(bottom);
+               const Chunk *body = start_brace->GetNextNcNnl();
+
+               if (  body->IsNotNullChunk()
+                  && body->GetOrigLine() != pc->GetOrigLine())
+               {
+                  add_nl_before_while = true;
+               }
+            }
+            else
+            {
+               add_nl_before_while = (start_brace->GetOrigLine() != pc->GetOrigLine());
             }
             // Add a 'while' at the bottom of the loop
             bottom = top->CopyAndAddAfter(bottom);
+
+            if (add_nl_before_while)
+            {
+               newline_add_before(bottom);
+            }
             rewrite_loop_keyword(bottom, E_Token::CT_WHILE_OF_DO);
 
             // Change the 'while' at the top of the loop to a 'do'
