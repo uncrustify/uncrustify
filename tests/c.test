@@ -849,3 +849,6 @@
 
 # align_left_shift must not treat the next initializer as a continuation
 10326  c/align_left_shift_init_list.cfg                 c/align_left_shift_init_list.c
+
+# align_func_proto_paren
+10327  c/align_func_proto_paren_brace_thresh.cfg        c/align_func_proto_paren.c

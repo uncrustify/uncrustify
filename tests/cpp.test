@@ -1790,6 +1790,20 @@
 35013  cpp/Issue_4756.cfg                                  cpp/Issue_4756.cpp
 35014  cpp/Issue_4756-colon.cfg                            cpp/Issue_4756.cpp
 
+# align_func_proto_paren
+35015  common/align_func_proto_paren.cfg                    cpp/align_func_proto_paren.cpp
+35016  common/align_func_proto_paren.cfg                    cpp/align_func_proto_paren_ctor.cpp
+35017  cpp/align_func_proto_paren_star_amp.cfg              cpp/align_func_proto_paren_op.cpp
+35018  common/align_func_proto_paren_one_liner.cfg          cpp/align_func_proto_paren_one_liner.cpp
+35019  cpp/align_func_proto_paren_func.cfg                  cpp/align_func_proto_paren_func.cpp
+35020  cpp/align_func_proto_paren_gap.cfg                   cpp/align_func_proto_paren_same_line.cpp
+35021  cpp/align_func_proto_paren_code_width.cfg            cpp/align_func_proto_paren_code_width.cpp
+35022  cpp/align_func_proto_paren_nl_decl.cfg               cpp/align_func_proto_paren_nl_decl.cpp
+35023  common/align_func_proto_paren_cmt_insert.cfg         cpp/align_func_proto_paren_cmt_insert.cpp
+35024  cpp/align_func_proto_paren_span_num.cfg              cpp/align_func_proto_paren_span_num.cpp
+35025  cpp/align_func_proto_paren_span2.cfg                 cpp/align_func_proto_paren_budget.cpp
+35026  cpp/align_func_proto_paren_mix.cfg                   cpp/align_func_proto_paren_mix.cpp
+
 60180  cpp/declspec_var_def.cfg                             cpp/declspec_extern_c.cpp
 60181  cpp/declspec_var_def.cfg                             cpp/declspec_single.cpp
 60182  cpp/declspec_var_def.cfg                             cpp/declspec_func_decl.cpp
