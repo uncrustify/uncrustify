@@ -7,11 +7,8 @@ int main(void)
 
 	do
 	{
-	}while(1);
-
-	do
-	{
-	}while(1);
+	}
+	while(1);
 
 	do
 	{
@@ -20,7 +17,13 @@ int main(void)
 
 	do
 	{
-	}while(1);
+	}
+	while(1);
+
+	do
+	{
+	}
+	while(1);
 
 	do
 	{
@@ -84,16 +87,13 @@ int main(void)
 
 	/* No braces and everything on one line */
 
-	do x++;
-	while(1);
-
-	do x++;
-	while(1);
+	do x++; while(1);
 
 	do x++; while(1);
 
-	do x++;
-	while(1);
+	do x++; while(1);
+
+	do x++; while(1);
 
 	do x++; while (1);
 
