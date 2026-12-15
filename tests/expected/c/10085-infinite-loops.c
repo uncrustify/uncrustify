@@ -33,16 +33,16 @@ int main(void)
 
 	/* Braces on the same lines as the keywords */
 
-	do       {
+	do{
 	}while(1);
 
-	do           {
+	do{
 	}while(1);
 
 	do {
 	} while(1);
 
-	do        {
+	do{
 	}while(1);
 
 	do {
@@ -51,13 +51,13 @@ int main(void)
 
 	/* Braces but everything on one line */
 
-	do       {}while(1);
+	do{}while(1);
 
-	do           {}while(1);
+	do{}while(1);
 
 	do {} while(1);
 
-	do        {}while(1);
+	do{}while(1);
 
 	do {} while (1);
 
@@ -114,7 +114,7 @@ int main(void)
 		x++;
 	while(1);
 
-	do      // comment
+	do // comment
 		x++;
 	while(1);
 
