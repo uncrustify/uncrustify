@@ -33,16 +33,16 @@ int main(void)
 
 	/* Braces on the same lines as the keywords */
 
-	do       {
+	do{
 	}while(true);
 
-	do           {
+	do{
 	}while(true);
 
 	do {
 	} while (true);
 
-	do        {
+	do{
 	}while(true);
 
 	do {
@@ -51,13 +51,13 @@ int main(void)
 
 	/* Braces but everything on one line */
 
-	do       {}while(true);
+	do{}while(true);
 
-	do           {}while(true);
+	do{}while(true);
 
 	do {} while (true);
 
-	do        {}while(true);
+	do{}while(true);
 
 	do {} while(true);
 
@@ -114,7 +114,7 @@ int main(void)
 		x++;
 	while(true);
 
-	do      // comment
+	do // comment
 		x++;
 	while(true);
 

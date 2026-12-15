@@ -136,6 +136,16 @@ void rewrite_loop_keyword(Chunk *keyword, E_Token new_type)
 }
 
 
+static void position_token_after(Chunk *token, const Chunk *destination, size_t spacing = 0)
+{
+   token->SetColumn(destination->GetColumnEnd() + spacing);
+   token->SetOrigLine(destination->GetOrigLine());
+   token->SetOrigCol(destination->GetOrigColEnd() + spacing);
+   token->SetOrigColEnd(token->GetOrigCol() + token->Len());
+   token->SetOrigPrevSp(spacing);
+}
+
+
 static void move_one_token(Chunk * &source, Chunk * &destination, E_Token parent_type)
 {
    Chunk *next_source = source->GetNext();
@@ -144,10 +154,7 @@ static void move_one_token(Chunk * &source, Chunk * &destination, E_Token parent
    // any whitespace.
 
    source->MoveAfter(destination);
-   source->SetColumn(destination->GetColumnEnd());
-   source->SetOrigCol(destination->GetOrigCol() + destination->Len());
-   source->SetOrigColEnd(source->GetOrigColEnd() + source->Len());
-   source->SetOrigPrevSp(0);
+   position_token_after(source, destination);
    source->SetParentType(parent_type);
 
    destination = source;
@@ -206,6 +213,37 @@ static Chunk *find_start_brace(Chunk *pc)
       pc = pc->GetNextNcNnl();
    }
    return(pc);
+}
+
+
+static void position_start_brace(const Chunk *keyword, Chunk *start_brace)
+{
+   if (start_brace->GetOrigLine() == keyword->GetOrigLine())
+   {
+      size_t previous_orig_col_end = start_brace->GetOrigColEnd();
+      size_t orig_line             = start_brace->GetOrigLine();
+
+      position_token_after(start_brace, start_brace->GetPrevNcNnl());
+
+      // Move the rest of the original line by the same effective amount,
+      // preserving its internal spacing.
+      const Chunk *destination = start_brace;
+
+      for (Chunk *token = start_brace->GetNext();
+           token->IsNotNullChunk() && !token->IsNewline() && token->GetOrigLine() == orig_line;
+           token = token->GetNext())
+      {
+         size_t spacing = 0;
+
+         if (token->GetOrigCol() >= previous_orig_col_end)
+         {
+            spacing = token->GetOrigCol() - previous_orig_col_end;
+         }
+         previous_orig_col_end = token->GetOrigColEnd();
+         position_token_after(token, destination, spacing);
+         destination = token;
+      }
+   }
 }
 
 
@@ -290,6 +328,8 @@ void rewrite_infinite_loops()
             // Update the braces' parent types
             start_brace->SetParentType(desired_type);
             end_brace->SetParentType(desired_type);
+
+            position_start_brace(pc, start_brace);
          }
       }
       else if (  (  pc->Is(E_Token::CT_WHILE)
@@ -323,13 +363,13 @@ void rewrite_infinite_loops()
             }
             // Add a 'while' at the bottom of the loop
             bottom = top->CopyAndAddAfter(bottom);
+            rewrite_loop_keyword(bottom, E_Token::CT_WHILE_OF_DO);
+            position_token_after(bottom, end_brace);
 
             if (add_nl_before_while)
             {
                newline_add_before(bottom);
             }
-            rewrite_loop_keyword(bottom, E_Token::CT_WHILE_OF_DO);
-
             // Change the 'while' at the top of the loop to a 'do'
             rewrite_loop_keyword(top, E_Token::CT_DO);
             top = top->GetNext();
@@ -345,6 +385,8 @@ void rewrite_infinite_loops()
             // Update the braces' parent types
             start_brace->SetParentType(E_Token::CT_DO);
             end_brace->SetParentType(E_Token::CT_DO);
+
+            position_start_brace(pc, start_brace);
          }
          else
          {
@@ -354,6 +396,8 @@ void rewrite_infinite_loops()
             // Update the braces' parent types
             start_brace->SetParentType(desired_type);
             end_brace->SetParentType(desired_type);
+
+            position_start_brace(pc, start_brace);
          }
       }
    }
