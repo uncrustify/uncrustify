@@ -49,12 +49,36 @@ constexpr FuncProtoPass PARENS_ONLY      = { false, true, false };
 constexpr FuncProtoPass BRACES_ONLY      = { false, false, true };
 
 
+//! How the constructors and destructors are aligned, in the order of the
+//! values of align_func_proto_paren_ctor.
+enum class CtorAlign
+{
+   SEPARATE,       //! in their own groups
+   WITH_FUNCTIONS, //! in the groups of the other functions
+   NONE,           //! not aligned
+};
+
+
+//! Returns how the constructors and destructors are aligned.
+static CtorAlign get_ctor_align()
+{
+   log_rule_B("align_func_proto_paren");
+   log_rule_B("align_func_proto_paren_ctor");
+
+   if (!options::align_func_proto_paren())
+   {
+      return(CtorAlign::NONE);
+   }
+   return(static_cast<CtorAlign>(options::align_func_proto_paren_ctor()));
+}
+
+
 /**
  * What is kept for one (level, brace level).
  *
- * The constructors and destructors have their own groups, with their own
- * line skip budget: they have no return type, so their names are not
- * aligned and they don't belong to the groups of the other functions.
+ * By default, the constructors and destructors have their own groups, with
+ * their own line skip budget: they have no return type, so their names are
+ * not aligned.
  */
 struct FuncProtoLevelState
 {
@@ -263,7 +287,7 @@ static bool is_newline_in_parens(const Chunk *nl)
 
 
 //! Whether the newline 'nl' counts for the span.
-static bool is_newline_counted(const Chunk *nl, bool with_ctors)
+static bool is_newline_counted(const Chunk *nl, bool with_parens)
 {
    if (  options::align_func_proto_span_ignore_cont_lines()
       && nl->GetNextNnl()->TestFlags(PCF_CONT_LINE))     // Issue #4131
@@ -271,7 +295,7 @@ static bool is_newline_counted(const Chunk *nl, bool with_ctors)
       return(false);
    }
 
-   if (with_ctors)
+   if (with_parens)
    {
       // With align_func_proto_paren, no newline inside parentheses counts:
       // the tokenizer flags the ones of a constructor parameter list as in
@@ -291,7 +315,8 @@ static bool is_newline_counted(const Chunk *nl, bool with_ctors)
  * line would glue the second one to its return type ('int g(); inthh();'),
  * or move it further on each run with align_var_def ('int x; long yy();').
  * Only the first function of a line is aligned. With
- * align_func_proto_paren=true, the constructors and destructors count too.
+ * align_func_proto_paren=true, the constructors and destructors count too,
+ * whatever align_func_proto_paren_ctor is: the line is then stable.
  * A newline at a deeper level than 'pc', as in a parameter list or in a
  * function body, does not end the line.
  */
@@ -351,10 +376,13 @@ static void align_func_proto_pass(size_t span, const FuncProtoPass &pass)
    LOG_FMT(LAS, "%s(%d): pass: names %d, parens %d, braces %d\n",
            __func__, __LINE__, pass.names, pass.parens, pass.braces);
 
+   log_rule_B("align_func_proto_paren");
+   const bool with_parens = options::align_func_proto_paren();
    // The constructors and destructors are only considered when their
    // open parenthesis are aligned.
-   log_rule_B("align_func_proto_paren");
-   const bool with_ctors = options::align_func_proto_paren();
+   const CtorAlign ctor_align     = get_ctor_align();
+   const bool      with_ctors     = ctor_align != CtorAlign::NONE;
+   const bool      separate_ctors = ctor_align == CtorAlign::SEPARATE;
 
    log_rule_B("align_func_proto_thresh");
    const int mythresh = options::align_func_proto_thresh();
@@ -428,7 +456,7 @@ static void align_func_proto_pass(size_t span, const FuncProtoPass &pass)
       FuncProtoLevelState &state = states.try_emplace({ pc->GetLevel(), pc->GetBraceLevel() }, myskip_cfg).first->second;
 
       if (  pc->IsNewline()
-         && is_newline_counted(pc, with_ctors))
+         && is_newline_counted(pc, with_parens))
       {
          look_bro      = false;
          look_ctor_bro = false;
@@ -503,22 +531,36 @@ static void align_func_proto_pass(size_t span, const FuncProtoPass &pass)
               && is_ctor_name(pc)
               && !is_after_decl_on_line(pc))
       {
-         // Constructors and destructors: only the open parenthesis is aligned
+         // Constructors and destructors: in their own groups, only the open
+         // parenthesis is aligned; in the groups of the other functions, the
+         // name is aligned too
+         if (  pass.names
+            && !separate_ctors)
+         {
+            // the '~' of a destructor is aligned with the names
+            Chunk      *toadd = pc->GetPrevNc()->Is(E_Token::CT_DESTRUCTOR) ? pc->GetPrevNc() : pc;
+            Chunk      *tmp   = step_back_over_member(toadd);
+            AlignStack &stack = get_or_start_stack(state.names, names_config);
+            stack.Add(tmp);
+            stack.Debug();
+         }
          Chunk *paren = pass.parens ? get_func_paren(pc) : Chunk::NullChunkPtr;
 
          if (  paren->IsNotNullChunk()
             && func_proto_paren_is_aligned(paren))
          {
-            AlignStack &stack = get_or_start_stack(state.ctor_parens, parens_config);
+            AlignStack &stack = get_or_start_stack(separate_ctors ? state.ctor_parens : state.parens,
+                                                   parens_config);
             stack.Add(paren);
             stack.Debug();
          }
-         // Reset budget for next constructor transition at this (level, brace_level)
-         state.ctor_budget = myskip_cfg;
+         // Reset budget for next transition at this (level, brace_level)
+         (separate_ctors ? state.ctor_budget : state.budget) = myskip_cfg;
          log_rule_B("align_single_line_brace");
-         look_ctor_bro = pass.braces
-                         && pc->Is(E_Token::CT_FUNC_CLASS_DEF)
-                         && options::align_single_line_brace();
+         const bool look = pass.braces
+                           && pc->Is(E_Token::CT_FUNC_CLASS_DEF)
+                           && options::align_single_line_brace();
+         (separate_ctors ? look_ctor_bro : look_bro) = look;
       }
       else if (  look_bro
               && pc->Is(E_Token::CT_BRACE_OPEN)
@@ -588,7 +630,8 @@ bool func_proto_paren_is_aligned(Chunk *paren)
    }
 
    if (  !(  is_func_name(name)
-          || is_ctor_name(name))
+          || (  get_ctor_align() != CtorAlign::NONE
+             && is_ctor_name(name)))
       || !is_on_one_line(name, paren)
       || is_after_decl_on_line(name))
    {
@@ -650,7 +693,8 @@ bool func_proto_brace_is_aligned(const Chunk *brace)
             || tmp->Is(E_Token::CT_FUNC_CLASS_DEF)))
       {
          return(  (  is_func_name(tmp)
-                  || is_ctor_name(tmp))
+                  || (  get_ctor_align() != CtorAlign::NONE
+                     && is_ctor_name(tmp)))
                && !is_after_decl_on_line(tmp));
       }
    }

@@ -4007,9 +4007,9 @@ align_single_line_brace_gap;
 
 // Whether to align the open parenthesis of function prototypes (and of
 // function definitions if align_single_line_func=true), in the groups of
-// align_func_proto_span, with its budgets and threshold. Constructors and
-// destructors have their own groups. With this option, the newlines inside
-// parentheses do not count for the span.
+// align_func_proto_span, with its budgets and threshold. For the constructors
+// and destructors, see align_func_proto_paren_ctor. With this option, the
+// newlines inside parentheses do not count for the span.
 //
 // Not used if align_mix_var_proto=true.
 // See documentation/align-func-proto-paren.txt.
@@ -4020,6 +4020,15 @@ align_func_proto_paren;
 // for align_func_proto_paren.
 extern BoundedOption<unsigned, 0, 16>
 align_func_proto_paren_gap;
+
+// How align_func_proto_paren aligns the open parenthesis of the constructors
+// and destructors (and the braces of the single-line ones).
+//
+// 0: In their own groups (default)
+// 1: With the other functions, their names too
+// 2: Not aligned
+extern BoundedOption<unsigned, 0, 2>
+align_func_proto_paren_ctor;
 
 // (OC) The span for aligning Objective-C message specifications.
 //
