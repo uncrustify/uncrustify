@@ -1778,14 +1778,22 @@ void indent_text(bool align_again)
 
             size_t namespace_indent_to_ignore = 0;                   // Issue #1813
             log_rule_B("indent_namespace");
+            log_rule_B("indent_namespace_single_indent");
 
-            if (!options::indent_namespace())
+            if (  !options::indent_namespace()
+               || options::indent_namespace_single_indent())
             {
                for (auto i = frm.rbegin(); i != frm.rend(); ++i)
                {
                   if (i->GetNsCount())
                   {
                      namespace_indent_to_ignore = i->GetNsCount();
+
+                     if (options::indent_namespace())
+                     {
+                        // only the first of the nested namespaces is indented
+                        namespace_indent_to_ignore--;
+                     }
                      break;
                   }
                }

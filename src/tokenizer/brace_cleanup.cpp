@@ -735,41 +735,12 @@ static void parse_cleanup(BraceState &braceState, ParsingFrame &frm, Chunk *pc)
       if (  pc->Is(E_Token::CT_BRACE_OPEN)
          || pc->Is(E_Token::CT_MACRO_OPEN))
       {
-         // Issue #1813
-         bool single = false;
-
-         if (pc->GetParentType() == E_Token::CT_NAMESPACE)
-         {
-            LOG_FMT(LBCSPOP, "%s(%d): parent type is NAMESPACE\n",
-                    __func__, __LINE__);
-            Chunk const *tmp = frm.top().GetOpenChunk();
-
-            if (tmp->GetParentType() == E_Token::CT_NAMESPACE)
-            {
-               LOG_FMT(LBCSPOP, "%s(%d): tmp->GetParentType() is NAMESPACE\n",
-                       __func__, __LINE__);
-
-               log_rule_B("indent_namespace");
-               log_rule_B("indent_namespace_single_indent");
-
-               if (  options::indent_namespace()
-                  && options::indent_namespace_single_indent())
-               {
-                  LOG_FMT(LBCSPOP, "%s(%d): Options are SINGLE\n",
-                          __func__, __LINE__);
-                  single = true;
-               }
-            }
-         }
          LOG_FMT(LBCSPOP, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s, parent type is %s\n",
                  __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()), get_token_name(pc->GetParentType()));
 
-         if (!single)
-         {
-            frm.SetBraceLevel(frm.GetBraceLevel() + 1);
-            LOG_FMT(LBCSPOP, "%s(%d): frame brace level increased to %zu\n",
-                    __func__, __LINE__, frm.GetBraceLevel());
-         }
+         frm.SetBraceLevel(frm.GetBraceLevel() + 1);
+         LOG_FMT(LBCSPOP, "%s(%d): frame brace level increased to %zu\n",
+                 __func__, __LINE__, frm.GetBraceLevel());
       }
       frm.push(pc, __func__, __LINE__);
       frm.top().SetParent(parentType);
