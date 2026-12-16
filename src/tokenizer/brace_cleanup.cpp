@@ -432,14 +432,12 @@ static void parse_cleanup(BraceState &braceState, ParsingFrame &frm, Chunk *pc)
          braceState.consumed = true;
          close_statement(frm, pc, braceState);
       }
-      else if (  language_is_set(lang_flag_e::LANG_PAWN)
-              && pc->Is(E_Token::CT_BRACE_CLOSE))
+      else if (pc->Is(E_Token::CT_BRACE_CLOSE))
       {
-         close_statement(frm, pc, braceState);
-      }
-      else if (  language_is_set(lang_flag_e::LANG_D)
-              && pc->Is(E_Token::CT_BRACE_CLOSE))
-      {
+         // A '}' with a virtual brace on top means the complex statement got
+         // no body at all, e.g. the ATL __if_exists idiom where the 'if'
+         // header is directly followed by the brace closing the block: the
+         // empty virtual brace is closed here and the '}' closes the scope.
          close_statement(frm, pc, braceState);
       }
    }
@@ -549,7 +547,15 @@ static void parse_cleanup(BraceState &braceState, ParsingFrame &frm, Chunk *pc)
          }
 
          // See if we are in a complex statement
-         if (frm.top().GetStage() != E_BraceStage::NONE)
+         if (  frm.top().GetOpenToken() == E_Token::CT_VBRACE_OPEN
+            && frm.top().GetStage() == E_BraceStage::BRACE2)
+         {
+            // The '}' just closed the block that ends a virtual brace body
+            // with no semicolon; the virtual brace closes after this '}'.
+            frm.top().SetStage(E_BraceStage::NONE);
+            close_statement(frm, pc, braceState);
+         }
+         else if (frm.top().GetStage() != E_BraceStage::NONE)
          {
             handle_complex_close(frm, pc, braceState);
          }
@@ -710,6 +716,20 @@ static void parse_cleanup(BraceState &braceState, ParsingFrame &frm, Chunk *pc)
       || pc->Is(E_Token::CT_MACRO_OPEN)
       || pc->Is(E_Token::CT_SQUARE_OPEN))
    {
+      // A brace opened right after a call-like head ('FOO(args) {', a
+      // statement macro expanding to a loop) or a label ('lbl: {') is part of
+      // the virtual brace body, which has no semicolon to end it: mark the
+      // virtual brace so the matching '}' can close it.
+      bool vbrace_body = false;
+
+      if (  pc->Is(E_Token::CT_BRACE_OPEN)
+         && frm.top().GetOpenToken() == E_Token::CT_VBRACE_OPEN)
+      {
+         Chunk const *prev = pc->GetPrevNcNnl();
+
+         vbrace_body = prev->Is(E_Token::CT_PAREN_CLOSE)
+                       || prev->Is(E_Token::CT_COLON);
+      }
       frm.SetParenLevel(frm.GetParenLevel() + 1);
 
       if (  pc->Is(E_Token::CT_BRACE_OPEN)
@@ -754,6 +774,11 @@ static void parse_cleanup(BraceState &braceState, ParsingFrame &frm, Chunk *pc)
       frm.push(pc, __func__, __LINE__);
       frm.top().SetParent(parentType);
       pc->SetParentType(parentType);
+
+      if (vbrace_body)
+      {
+         frm.prev().SetStage(E_BraceStage::BRACE2);
+      }
    }
    // Issue #2281
 
