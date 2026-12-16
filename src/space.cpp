@@ -1097,7 +1097,10 @@ static iarf_e do_space(Chunk *first, Chunk *second, int &min_sp)
       }
    }
 
-   if (second->Is(E_Token::CT_ASSIGN))
+   // An assignment operator directly after '(' or before ')' is not used
+   // as an assignment, e.g. a macro argument "OPERATOR(Xor, +=)". Issue #4591
+   if (  second->Is(E_Token::CT_ASSIGN)
+      && !first->IsParenOpen())
    {
       if (second->TestFlags(PCF_IN_ENUM))
       {
@@ -1178,7 +1181,8 @@ static iarf_e do_space(Chunk *first, Chunk *second, int &min_sp)
       return(options::sp_assign());
    }
 
-   if (first->Is(E_Token::CT_ASSIGN))
+   if (  first->Is(E_Token::CT_ASSIGN)
+      && !second->IsParenClose())
    {
       if (first->TestFlags(PCF_IN_ENUM))
       {
