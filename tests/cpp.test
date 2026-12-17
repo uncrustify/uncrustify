@@ -1831,4 +1831,6 @@
 60204  cpp/vbrace-if-label.cfg                             cpp/VBrace_If_LabelBrace.cpp
 60205  cpp/vbrace-if-body.cfg                               cpp/VBrace_If_EmptyBody.cpp
 60206  cpp/vbrace-if-body.cfg                               cpp/VBrace_If_BraceInit.cpp
+60207  cpp/Issue_4690.cfg                                   cpp/Issue_4690.cpp
+60208  cpp/Issue_4690.cfg                                   cpp/Issue_4691.cpp
 60210  cpp/Issue_4591.cfg                                   cpp/Issue_4591.cpp
