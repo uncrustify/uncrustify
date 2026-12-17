@@ -852,3 +852,6 @@
 
 # align_func_proto_paren
 10327  c/align_func_proto_paren_brace_thresh.cfg        c/align_func_proto_paren.c
+
+# a pp-number with digits that are not valid in an octal or binary number is not split
+10328  common/empty.cfg                                 c/pp_number.c
