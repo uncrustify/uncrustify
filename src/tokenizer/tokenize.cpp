@@ -2036,8 +2036,15 @@ static bool parse_macro(TokenContext &ctx, Chunk &pc, const Chunk *prev_pc)
    {
       return(false);
    }
-   bool continued = (  prev_pc->Is(E_Token::CT_NL_CONT)
-                    || prev_pc->Is(E_Token::CT_COMMENT_MULTI));
+   // A multi-line comment continues the macro only if it is part of it,
+   // that is if it comes right after a backslash-newline. Issue #4584
+   const Chunk *before_cmt = prev_pc;
+
+   while (before_cmt->Is(E_Token::CT_COMMENT_MULTI))
+   {
+      before_cmt = before_cmt->GetPrev();
+   }
+   bool continued = before_cmt->Is(E_Token::CT_NL_CONT);
 
    while (ctx.more())
    {

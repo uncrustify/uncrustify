@@ -861,6 +861,7 @@
 33215  cpp/Issue_3055.cfg                                   cpp/Issue_3055.cpp
 33216  cpp/Issue_3055.cfg                                   cpp/Issue_3055-a.cpp
 33217  common/empty.cfg                                     cpp/Issue_3113.cpp
+33218  cpp/disable_nl_cont.cfg                              cpp/Issue_4584.cpp
 
 34001  common/nl_before_after.cfg                           cpp/nl_before_after.h
 34002  common/indent_columns-3.cfg                          cpp/bug_i_793.cpp
