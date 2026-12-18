@@ -1832,3 +1832,7 @@
 60205  cpp/vbrace-if-body.cfg                               cpp/VBrace_If_EmptyBody.cpp
 60206  cpp/vbrace-if-body.cfg                               cpp/VBrace_If_BraceInit.cpp
 60210  cpp/Issue_4591.cfg                                   cpp/Issue_4591.cpp
+60211  cpp/align_thresh_ignored_space.cfg                   cpp/align_thresh_ignored_space.cpp
+60212  cpp/align_thresh_ignored_space_nl.cfg                cpp/align_thresh_ignored_space_nl.cpp
+60213  cpp/align_thresh_ignored_space_mix.cfg               cpp/align_thresh_ignored_space.cpp
+60214  cpp/align_thresh_ignored_space_assign.cfg            cpp/align_thresh_ignored_space_assign.cpp

@@ -4166,6 +4166,7 @@ size_t space_col_align(Chunk *first, Chunk *second)
       break;
 
    case IARF_IGNORE:                // Issue #2064
+      // see also space_col_align_keeps_ignored_space()
       LOG_FMT(LSPACE, "%s(%d):    => first orig line  is %zu\n", __func__, __LINE__, first->GetOrigLine());
       LOG_FMT(LSPACE, "%s(%d):    => second orig line is %zu\n", __func__, __LINE__, second->GetOrigLine());
       LOG_FMT(LSPACE, "%s(%d):    => first text       is '%s'\n", __func__, __LINE__, first->GetLogText());
@@ -4188,3 +4189,14 @@ size_t space_col_align(Chunk *first, Chunk *second)
    LOG_FMT(LSPACE, "%s(%d):    => coldiff is %zu\n", __func__, __LINE__, coldiff);
    return(coldiff);
 } // space_col_align
+
+
+bool space_col_align_keeps_ignored_space(Chunk *first, Chunk *second)
+{
+   int min_sp;
+
+   return(  first->GetNlCount() == 0
+         && do_space_ensured(first, second, min_sp) == IARF_IGNORE
+         && first->GetOrigLine() == second->GetOrigLine()
+         && second->GetOrigCol() > (first->GetOrigCol() + first->Len()));
+}
