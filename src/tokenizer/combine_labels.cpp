@@ -42,6 +42,47 @@ Chunk *chunk_get_prev_local(Chunk *pc, E_Scope scope = E_Scope::ALL)
 }
 
 
+/**
+ * Checks whether a colon is the partition colon of a C++20 module or
+ * import declaration, which starts its own line at file scope:
+ *    export module name:part;
+ *    export import :part;
+ *    module :private;
+ */
+static bool is_module_partition_colon(Chunk const *colon)
+{
+   if (  !language_is_set(lang_flag_e::LANG_CPP)
+      || colon->GetLevel() > 0)
+   {
+      return(false);
+   }
+   // skip the module name, if any
+   Chunk const *pc = colon->GetPrevNc();
+
+   while (  pc->Is(E_Token::CT_MEMBER)
+         || (  pc->Is(E_Token::CT_WORD)
+            && !pc->IsString("module")
+            && !pc->IsString("import")))
+   {
+      pc = pc->GetPrevNc();
+   }
+
+   if (  !pc->IsString("module")
+      && !pc->IsString("import"))
+   {
+      return(false);
+   }
+   pc = pc->GetPrevNc();
+
+   if (pc->Is(E_Token::CT_EXPORT))
+   {
+      pc = pc->GetPrevNc();
+   }
+   return(  pc->IsNullChunk()
+         || pc->Is(E_Token::CT_NEWLINE));
+}
+
+
 void combine_labels()
 {
    LOG_FUNC_ENTRY();
@@ -213,6 +254,10 @@ void combine_labels()
          else if (cur->TestFlags(PCF_IN_WHERE_SPEC))
          {
             /* leave colons in where-constraint clauses alone */
+         }
+         else if (is_module_partition_colon(next))
+         {
+            next->SetType(E_Token::CT_MODULE_COLON);
          }
          else
          {

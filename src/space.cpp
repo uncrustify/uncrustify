@@ -224,6 +224,26 @@ static iarf_e do_space(Chunk *first, Chunk *second, int &min_sp)
       return(options::sp_d_array_colon());
    }
 
+   if (second->Is(E_Token::CT_MODULE_COLON))
+   {
+      // 'import :part;' and 'module :private;' keep the space after the
+      // keyword, 'module name:part;' joins the name and the partition
+      if (  first->IsString("module")
+         || first->IsString("import"))
+      {
+         log_rule("ADD");
+         return(IARF_ADD);
+      }
+      log_rule("REMOVE");
+      return(IARF_REMOVE);
+   }
+
+   if (first->Is(E_Token::CT_MODULE_COLON))
+   {
+      log_rule("REMOVE");
+      return(IARF_REMOVE);
+   }
+
    if (  first->Is(E_Token::CT_CASE)
       && ((  CharTable::IsKw1(second->GetText()[0])
           || second->Is(E_Token::CT_NUMBER))))
