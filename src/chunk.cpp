@@ -861,6 +861,7 @@ bool Chunk::IsColon() const
          || Is(E_Token::CT_ENUM_COLON)
          || Is(E_Token::CT_FOR_COLON)
          || Is(E_Token::CT_LABEL_COLON)
+         || Is(E_Token::CT_MODULE_COLON)
          || Is(E_Token::CT_OC_COLON)
          || Is(E_Token::CT_OC_DICT_COLON)
          || Is(E_Token::CT_TAG_COLON)
