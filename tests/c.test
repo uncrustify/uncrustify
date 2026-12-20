@@ -126,6 +126,7 @@
 00163  c/indent_func_proto_param.cfg                    c/fcn_indent.c
 00164  c/rdan.cfg                                       c/fcn_indent_func_def_col1.c
 00165  c/sp_func_call_user_inside_fparen.cfg            c/sp_func_call_user_inside_fparen.c
+00166  c/indent_func_def_param.cfg                      c/flexible_array_macro.c
 
 00170  common/empty.cfg                                 c/beautifier-off.c
 00180  c/sf538.cfg                                      c/lvalue.c
