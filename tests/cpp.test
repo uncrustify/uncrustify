@@ -1806,6 +1806,9 @@
 35026  cpp/align_func_proto_paren_mix.cfg                   cpp/align_func_proto_paren_mix.cpp
 35027  cpp/align_func_proto_paren_ctor_1.cfg                cpp/align_func_proto_paren_ctor_mode.cpp
 35028  cpp/align_func_proto_paren_ctor_2.cfg                cpp/align_func_proto_paren_ctor_mode.cpp
+35029  common/empty.cfg                                     cpp/call_like_macro_constr_colon.cpp
+35030  common/empty.cfg                                     cpp/call_like_macro_constr_colon_no_trigger.cpp
+35031  cpp/nl_fdef_brace_add.cfg                            cpp/return_type_before_macro.cpp
 
 # C++20 module partitions
 35032  common/empty.cfg                                     cpp/Issue_4853.cpp

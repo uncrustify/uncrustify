@@ -1755,6 +1755,11 @@ void mark_function(Chunk *pc)
 
          if (prev->TestFlags(PCF_IN_PREPROC))
          {
+            if (pc->TestFlags(PCF_IN_PREPROC))
+            {
+               // pc is inside a directive body, so no return type can precede it
+               break;
+            }
             prev = prev->GetPrevNcNnlNpp();
             continue;
          }
