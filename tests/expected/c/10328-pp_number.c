@@ -8,6 +8,9 @@ unsigned c = CRC(00907713);
 unsigned d = SHA1(09ff);
 unsigned e = SHA1(0b9a);
 
+/* invalid octal and binary numbers */
+unsigned f = 0779 + 0779u + 08 + 09ULL + 0b2 + 0b12;
+
 /* valid numbers */
-unsigned f = 017 + 0b101 + 0x1fUL + 08;
-double g = 1.5e-3f + 0.5;
+unsigned g = 017 + 0b101 + 0x1fUL + 0x1e + 01'7 + 0b1'0;
+double h = 1.5e-3f + 0.5 + 01.5e+3 + 08.5 + 0x1.8p+3;
