@@ -153,6 +153,7 @@ enum class E_Token : unsigned short int
    CT_D_ARRAY_COLON,       // D named array initializer colon
    CT_COND_COLON,          // conditional colon in 'b ? t : f'
    CT_WHERE_COLON,         // C# where-constraint colon (after the type)
+   CT_MODULE_COLON,        // C++20 module partition colon in 'module m:p;'
    CT_QUESTION,            // conditional question in 'b ? t : f'
    CT_COMMA,
 

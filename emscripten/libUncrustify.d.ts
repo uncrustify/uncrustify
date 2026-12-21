@@ -294,6 +294,7 @@ declare namespace LibUncrustify
         D_ARRAY_COLON : TokenTypeValue;
         COND_COLON : TokenTypeValue;
         WHERE_COLON : TokenTypeValue;
+        MODULE_COLON : TokenTypeValue;
         QUESTION : TokenTypeValue;
         COMMA : TokenTypeValue;
         ASM : TokenTypeValue;
