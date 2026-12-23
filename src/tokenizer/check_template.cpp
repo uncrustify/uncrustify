@@ -409,6 +409,12 @@ void check_template(Chunk *start, bool in_type_cast)
          {
             break;
          }
+         else if (  language_is_set(lang_flag_e::LANG_CS)
+                 && pc->Is(E_Token::CT_LAMBDA))
+         {
+            // a type argument never contains '=>': 'n < 0 => 1, n > 0 => 2'
+            break;
+         }
          else if (pc->Is(E_Token::CT_PAREN_OPEN))
          {
             tokens[num_tokens] = E_Token::CT_PAREN_OPEN;

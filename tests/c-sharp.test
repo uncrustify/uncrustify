@@ -121,6 +121,11 @@
 # expression-bodied members
 12204  cs/expression_body.cfg                       cs/expression_body.cs
 
+# switch expressions
+12210  common/empty.cfg                             cs/Issue_4439.cs
+12211  common/del_semicolon.cfg                     cs/Issue_4439.cs
+12212  common/UNI-18777.cfg                         cs/Issue_4439.cs
+
 19000  cs/UNI-58354.cfg                             cs/UNI-58354.cs
 
 20010  cs/UNI-32658.cfg                             cs/UNI-32658.cs

@@ -1369,6 +1369,16 @@ void indent_text(bool align_again)
                frm.pop(__func__, __LINE__, pc);
             }
 
+            // a C# throw expression is also ended with a comma
+            if (  language_is_set(lang_flag_e::LANG_CS)
+               && pc->Is(E_Token::CT_COMMA)
+               && frm.top().GetOpenToken() == E_Token::CT_THROW)
+            {
+               LOG_FMT(LINDLINE, "%s(%d): pc orig line is %zu, orig col is %zu, text is '%s', type is %s\n",
+                       __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText(), get_token_name(pc->GetType()));
+               frm.pop(__func__, __LINE__, pc);
+            }
+
             // an OC SCOPE ('-' or '+') ends with a semicolon or brace open
             if (  (frm.top().GetOpenToken() == E_Token::CT_OC_SCOPE)
                && (  pc->IsSemicolon()

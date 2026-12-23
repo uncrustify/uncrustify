@@ -362,6 +362,19 @@ static void parse_cleanup(BraceState &braceState, ParsingFrame &frm, Chunk *pc)
            get_brace_stage_name(frm.top().GetStage()));
    log_pcf_flags(LTOK, pc->GetFlags());
 
+   // The 'switch' of a C# switch expression, 'value switch { ... }', is an
+   // operator: it has no parentheses and does not start a statement
+   if (  language_is_set(lang_flag_e::LANG_CS)
+      && pc->Is(E_Token::CT_SWITCH))
+   {
+      Chunk *brace_open = pc->GetNextNcNnlNpp();
+
+      if (brace_open->Is(E_Token::CT_BRACE_OPEN))
+      {
+         pc->SetType(E_Token::CT_SWITCH_EXPR);
+         brace_open->SetParentType(E_Token::CT_SWITCH_EXPR);
+      }
+   }
    // Mark statement starts
    LOG_FMT(LTOK, "%s(%d): orig line is %zu, type is %s, text is '%s'\n",
            __func__, __LINE__, pc->GetOrigLine(), get_token_name(pc->GetType()), pc->GetLogText());
@@ -903,7 +916,8 @@ static void parse_cleanup(BraceState &braceState, ParsingFrame &frm, Chunk *pc)
     */
    if (  pc->Is(E_Token::CT_SQUARE_OPEN)
       || (  pc->Is(E_Token::CT_BRACE_OPEN)
-         && pc->GetParentType() != E_Token::CT_ASSIGN)
+         && pc->GetParentType() != E_Token::CT_ASSIGN
+         && pc->GetParentType() != E_Token::CT_SWITCH_EXPR)
       || pc->Is(E_Token::CT_BRACE_CLOSE)
       || pc->Is(E_Token::CT_VBRACE_CLOSE)
       || (  pc->Is(E_Token::CT_SPAREN_OPEN)

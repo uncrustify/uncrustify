@@ -911,7 +911,9 @@ Chunk *fix_variable_definition(Chunk *start)
 
 /**
  * Checks if no brace after the given chunk can open the body of a C# function.
- * This is so for the '=>' of an expression-bodied member, 'int F(int a) => a;'.
+ * This is so for the '=>' of an expression-bodied member, 'int F(int a) => a;',
+ * and for the 'switch' after a call that looks like a function definition,
+ * 'await F(a) switch { ... };'.
  *
  * @param pc     the chunk to check
  * @param level  the level of the function name
@@ -919,7 +921,8 @@ Chunk *fix_variable_definition(Chunk *start)
 static bool rules_out_cs_body(const Chunk *pc, size_t level)
 {
    return(  language_is_set(lang_flag_e::LANG_CS)
-         && pc->Is(E_Token::CT_LAMBDA)
+         && (  pc->Is(E_Token::CT_LAMBDA)
+            || pc->Is(E_Token::CT_SWITCH_EXPR))
          && pc->GetLevel() == level);
 }
 
@@ -2734,6 +2737,13 @@ void mark_struct_union_body(Chunk *start)
          && !(  pc->GetLevel() == start->GetLevel()
              && pc->Is(E_Token::CT_BRACE_CLOSE)))
    {
+      if (  pc->Is(E_Token::CT_BRACE_OPEN)
+         && pc->GetParentType() == E_Token::CT_SWITCH_EXPR)
+      {
+         // 'Circle c => 1' is an arm, not the definition of the variable 'c'
+         pc = pc->GetClosingParen();
+      }
+
       if (  pc->Is(E_Token::CT_BRACE_OPEN)
          || pc->Is(E_Token::CT_BRACE_CLOSE)
          || pc->Is(E_Token::CT_SEMICOLON))

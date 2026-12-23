@@ -164,6 +164,7 @@ void ParsingFrame::pop(const char *func, int line, Chunk const *pc)
       || pc->GetType() == E_Token::CT_ARITH                    // Issue #3965
       || pc->GetType() == E_Token::CT_ASSIGN
       || pc->GetType() == E_Token::CT_ASSIGN_FUNC_PROTO        // Issue #4026
+      || pc->GetType() == E_Token::CT_BIT_COLON                // Issue #4439
       || pc->GetType() == E_Token::CT_BRACE_CLOSE
       || pc->GetType() == E_Token::CT_BRACE_OPEN
       || pc->GetType() == E_Token::CT_BOOL
@@ -176,6 +177,7 @@ void ParsingFrame::pop(const char *func, int line, Chunk const *pc)
       || pc->GetType() == E_Token::CT_COMMENT_MULTI
       || pc->GetType() == E_Token::CT_COMPARE                  // Issue #3915
       || pc->GetType() == E_Token::CT_COND_COLON
+      || pc->GetType() == E_Token::CT_CS_PROPERTY              // Issue #4439
       || pc->GetType() == E_Token::CT_DC_MEMBER                // Issue #4026
       || pc->GetType() == E_Token::CT_DESTRUCTOR               // Issue #4593
       || pc->GetType() == E_Token::CT_ELLIPSIS                 // Issue #4223
@@ -183,6 +185,7 @@ void ParsingFrame::pop(const char *func, int line, Chunk const *pc)
       || pc->GetType() == E_Token::CT_FPAREN_OPEN
       || pc->GetType() == E_Token::CT_FUNC_CTOR_VAR            // Issue #4026
       || pc->GetType() == E_Token::CT_INCDEC_AFTER             // Issue #4026
+      || pc->GetType() == E_Token::CT_LAMBDA                   // Issue #4439
       || pc->GetType() == E_Token::CT_LPAREN_CLOSE
       || pc->GetType() == E_Token::CT_LPAREN_OPEN
       || pc->GetType() == E_Token::CT_MACRO_CLOSE
@@ -213,13 +216,17 @@ void ParsingFrame::pop(const char *func, int line, Chunk const *pc)
       || pc->GetType() == E_Token::CT_SQL_END
       || pc->GetType() == E_Token::CT_SQUARE_CLOSE
       || pc->GetType() == E_Token::CT_SQUARE_OPEN
+      || pc->GetType() == E_Token::CT_SWITCH_EXPR              // Issue #4439
       || pc->GetType() == E_Token::CT_TEMPLATE                 // Issue #4220
       || pc->GetType() == E_Token::CT_TPAREN_CLOSE
       || pc->GetType() == E_Token::CT_TPAREN_OPEN
+      || pc->GetType() == E_Token::CT_TSQUARE                  // Issue #4439
+      || pc->GetType() == E_Token::CT_TYPE                     // Issue #4439
       || pc->GetType() == E_Token::CT_TYPEDEF
       || pc->GetType() == E_Token::CT_VBRACE_CLOSE
       || pc->GetType() == E_Token::CT_VBRACE_OPEN
       || pc->GetType() == E_Token::CT_VSEMICOLON
+      || pc->GetType() == E_Token::CT_WHEN                     // Issue #4439
       || pc->GetType() == E_Token::CT_WORD)
    {
       LOG_FMT(LINDPSE, "ParsingFrame::pop (%s:%d): orig line is %4zu, orig col is %4zu, type is %12s\n",

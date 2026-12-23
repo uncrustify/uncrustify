@@ -221,6 +221,7 @@ declare namespace LibUncrustify
         WHILE : TokenTypeValue;
         WHILE_OF_DO : TokenTypeValue;
         SWITCH : TokenTypeValue;
+        SWITCH_EXPR : TokenTypeValue;
         CASE : TokenTypeValue;
         DO : TokenTypeValue;
         SYNCHRONIZED : TokenTypeValue;
