@@ -21,6 +21,48 @@ using namespace uncrustify;
 constexpr static auto LCURRENT = LNEWLINE;
 
 
+// Find the end of the block before pc. This may walk back to the start of the
+// file, so call it only if newlines are going to be added there.
+static Chunk *find_prev_block_end(const Chunk *pc)
+{
+   LOG_FMT(LVARDFBLK, "%s(%d): pc orig line is %zu, orig col is %zu, type is %s, text is '%s'\n",
+           __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->GetLogText());
+
+   Chunk *prev = pc->GetPrevNcNnl();
+
+   LOG_FMT(LVARDFBLK, "%s(%d): prev orig line is %zu, orig col is %zu, type is %s, text is '%s'\n",
+           __func__, __LINE__, prev->GetOrigLine(), prev->GetOrigCol(), get_token_name(prev->GetType()), prev->GetLogText());
+
+   while (  prev->Is(E_Token::CT_DC_MEMBER)
+         || prev->Is(E_Token::CT_QUALIFIER)
+         || prev->Is(E_Token::CT_TYPE))
+   {
+      prev = prev->GetPrevNcNnl();
+   }
+
+   if (!(  prev->IsBraceOpen()
+        || prev->IsBraceClose()))
+   {
+      prev = pc->GetPrevType(E_Token::CT_SEMICOLON, pc->GetLevel());
+   }
+
+   if (prev->IsNullChunk())
+   {
+      prev = pc->GetPrevType(E_Token::CT_BRACE_OPEN, pc->GetLevel() - 1);      // Issue #2692
+   }
+
+   if (  prev->Is(E_Token::CT_STRING)
+      && prev->GetParentType() == E_Token::CT_EXTERN
+      && prev->GetPrev()->Is(E_Token::CT_EXTERN))
+   {
+      prev = prev->GetPrev()->GetPrevNcNnlNi();   // Issue #2279
+   }
+   LOG_FMT(LVARDFBLK, "%s(%d): prev orig line is %zu, orig col is %zu, type is %s, text is '%s'\n",
+           __func__, __LINE__, prev->GetOrigLine(), prev->GetOrigCol(), get_token_name(prev->GetType()), prev->GetLogText());
+   return(prev);
+} // find_prev_block_end
+
+
 // Put newline(s) before and/or after a block of variable definitions
 Chunk *newline_var_def_blk(Chunk *start)
 {
@@ -161,42 +203,6 @@ Chunk *newline_var_def_blk(Chunk *start)
          LOG_FMT(LVARDFBLK, "%s(%d): next orig line is %zu, orig col is %zu, type is %s, text is '%s'\n",
                  __func__, __LINE__, next->GetOrigLine(), next->GetOrigCol(), get_token_name(next->GetType()), next->GetLogText());
 
-         // Find the end of the previous block
-         LOG_FMT(LVARDFBLK, "%s(%d): pc orig line is %zu, orig col is %zu, type is %s, text is '%s'\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()), pc->GetLogText());
-
-         prev = pc->GetPrevNcNnl();
-
-         LOG_FMT(LVARDFBLK, "%s(%d): prev orig line is %zu, orig col is %zu, type is %s, text is '%s'\n",
-                 __func__, __LINE__, prev->GetOrigLine(), prev->GetOrigCol(), get_token_name(prev->GetType()), prev->GetLogText());
-
-         while (  prev->Is(E_Token::CT_DC_MEMBER)
-               || prev->Is(E_Token::CT_QUALIFIER)
-               || prev->Is(E_Token::CT_TYPE))
-         {
-            prev = prev->GetPrevNcNnl();
-         }
-
-         if (!(  prev->IsBraceOpen()
-              || prev->IsBraceClose()))
-         {
-            prev = pc->GetPrevType(E_Token::CT_SEMICOLON, pc->GetLevel());
-         }
-
-         if (prev->IsNullChunk())
-         {
-            prev = pc->GetPrevType(E_Token::CT_BRACE_OPEN, pc->GetLevel() - 1);      // Issue #2692
-         }
-
-         if (  prev->Is(E_Token::CT_STRING)
-            && prev->GetParentType() == E_Token::CT_EXTERN
-            && prev->GetPrev()->Is(E_Token::CT_EXTERN))
-         {
-            prev = prev->GetPrev()->GetPrevNcNnlNi();   // Issue #2279
-         }
-         LOG_FMT(LVARDFBLK, "%s(%d): prev orig line is %zu, orig col is %zu, type is %s, text is '%s'\n",
-                 __func__, __LINE__, prev->GetOrigLine(), prev->GetOrigCol(), get_token_name(prev->GetType()), prev->GetLogText());
-
          if (pc->Is(E_Token::CT_FUNC_CLASS_DEF))
          {
             log_rule_B("nl_var_def_blk_end");
@@ -204,7 +210,7 @@ Chunk *newline_var_def_blk(Chunk *start)
             if (  var_blk
                && options::nl_var_def_blk_end() > 0)
             {
-               prev = prev->GetPrev();
+               prev = find_prev_block_end(pc)->GetPrev();
                newline_min_after(prev, options::nl_var_def_blk_end() + 1, PCF_VAR_DEF);
                pc            = pc->GetNext();
                first_var_blk = false;
@@ -227,6 +233,7 @@ Chunk *newline_var_def_blk(Chunk *start)
             {
                LOG_FMT(LVARDFBLK, "%s(%d): pc is '%s', orig line is %zu\n",
                        __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine());
+               prev = find_prev_block_end(pc);
 
                if (prev->IsNullChunk())
                {
@@ -279,6 +286,7 @@ Chunk *newline_var_def_blk(Chunk *start)
                // set blank lines after first var def block at the top of a function
                if (options::nl_var_def_blk_end_func_top() > 0)
                {
+                  prev = find_prev_block_end(pc);
                   LOG_FMT(LVARDFBLK, "%s(%d): nl_var_def_blk_end_func_top at line %zu\n",
                           __func__, __LINE__, prev->GetOrigLine());
                   newline_min_after(prev, options::nl_var_def_blk_end_func_top() + 1, PCF_VAR_DEF);
@@ -288,6 +296,7 @@ Chunk *newline_var_def_blk(Chunk *start)
                     && options::nl_var_def_blk_end() > 0)
             {
                // set blank lines after other var def blocks
+               prev = find_prev_block_end(pc);
                LOG_FMT(LVARDFBLK, "%s(%d): nl_var_def_blk_end at line %zu\n",
                        __func__, __LINE__, prev->GetOrigLine());
                // Issue #3516
