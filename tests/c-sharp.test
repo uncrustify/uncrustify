@@ -118,6 +118,11 @@
 # align_func_proto_paren
 12203  common/align_func_proto_paren_one_liner.cfg  cs/align_func_proto_paren.cs
 
+# expression-bodied members
+12204  cs/expression_body.cfg                       cs/expression_body.cs
+
+19000  cs/UNI-58354.cfg                             cs/UNI-58354.cs
+
 20010  cs/UNI-32658.cfg                             cs/UNI-32658.cs
 20011  cs/bug_1620.cfg                              cs/bug_1620.cs
 

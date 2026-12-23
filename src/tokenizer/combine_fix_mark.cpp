@@ -909,6 +909,21 @@ Chunk *fix_variable_definition(Chunk *start)
 } // fix_variable_definition
 
 
+/**
+ * Checks if no brace after the given chunk can open the body of a C# function.
+ * This is so for the '=>' of an expression-bodied member, 'int F(int a) => a;'.
+ *
+ * @param pc     the chunk to check
+ * @param level  the level of the function name
+ */
+static bool rules_out_cs_body(const Chunk *pc, size_t level)
+{
+   return(  language_is_set(lang_flag_e::LANG_CS)
+         && pc->Is(E_Token::CT_LAMBDA)
+         && pc->GetLevel() == level);
+}
+
+
 void mark_cpp_constructor(Chunk *pc)
 {
    LOG_FUNC_ENTRY();
@@ -959,6 +974,24 @@ void mark_cpp_constructor(Chunk *pc)
    {
       LOG_FMT(LFTOR, "%s(%d): tmp is '%s', orig line is %zu, orig col is %zu\n",
               __func__, __LINE__, tmp->GetLogText(), tmp->GetOrigLine(), tmp->GetOrigCol());
+
+      if (rules_out_cs_body(tmp, paren_open->GetLevel()))
+      {
+         // the rest is an expression, look for its end only
+         while (  tmp->IsNotNullChunk()
+               && tmp->GetLevel() >= paren_open->GetLevel()
+               && !tmp->IsTypeAndLevel(E_Token::CT_SEMICOLON, paren_open->GetLevel()))
+         {
+            tmp = tmp->GetNextNcNnl();
+         }
+
+         if (tmp->IsNot(E_Token::CT_SEMICOLON))
+         {
+            // an argument, as in 'F(new A(1), x => x + 1);', has no semicolon
+            tmp = Chunk::NullChunkPtr;
+         }
+         break;
+      }
       tmp->SetFlagBits(PCF_IN_CONST_ARGS);
 
       if (tmp->Is(E_Token::CT_BRACE_OPEN))
@@ -2063,9 +2096,15 @@ void mark_function(Chunk *pc)
 
    // Scan tokens until we hit a brace open (def) or semicolon (proto)
    tmp = paren_close->GetNextNcNnl();
+   bool no_body = false;
 
    while (tmp->IsNotNullChunk())
    {
+      if (rules_out_cs_body(tmp, pc->GetLevel()))
+      {
+         no_body = true;
+      }
+
       // Only care about brace or semicolon on the same level
       if (tmp->GetLevel() < pc->GetLevel())
       {
@@ -2076,7 +2115,8 @@ void mark_function(Chunk *pc)
       }
       else if (tmp->GetLevel() == pc->GetLevel())
       {
-         if (tmp->Is(E_Token::CT_BRACE_OPEN))
+         if (  tmp->Is(E_Token::CT_BRACE_OPEN)
+            && !no_body)
          {
             // its a function def for sure
             break;
