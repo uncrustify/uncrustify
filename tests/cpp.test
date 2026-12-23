@@ -944,6 +944,7 @@
 34179  cpp/arith-vs-byref.cfg                               cpp/arith_vs_byref.cpp
 
 34180  cpp/bug_1402.cfg                                     cpp/bug_1402.cpp
+34181  cpp/arith-vs-byref.cfg                               cpp/Issue_4427.cpp
 
 34190  cpp/bug_1003.cfg                                     cpp/bug_1003.cpp
 34191  common/empty.cfg                                     cpp/comment-align-multiline.cpp
