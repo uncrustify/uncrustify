@@ -49,3 +49,6 @@
 
 # align_func_proto_paren
 80401  common/align_func_proto_paren_one_liner.cfg       java/align_func_proto_paren.java
+
+# text blocks
+80402  common/empty.cfg                                  java/Issue_3706.java

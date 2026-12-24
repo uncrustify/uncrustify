@@ -178,7 +178,7 @@ static bool parse_cs_string(TokenContext &ctx, Chunk &pc);
 
 
 /**
- * VALA verbatim string, ends with three quotes (""")
+ * VALA verbatim string or Java text block, ends with three quotes (""")
  *
  * @param pc  The structure to update, str is an input.
  */
@@ -1480,6 +1480,16 @@ static void parse_verbatim_string(TokenContext &ctx, Chunk &pc)
       size_t ch = ctx.get();
       pc.Text().append(ch);
 
+      // a Java text block has escapes, so \""" does not end it
+      if (  (ch == '\\')                     // 92
+         && language_is_set(lang_flag_e::LANG_JAVA)
+         && (  (ctx.peek() == '"')           // 34
+            || (ctx.peek() == '\\')))        // 92
+      {
+         pc.Text().append(ctx.get());
+         continue;
+      }
+
       if (  (ch == '"')                      // 34
          && (ctx.peek() == '"')              // 34
          && (ctx.peek(1) == '"'))            // 34
@@ -1496,7 +1506,7 @@ static void parse_verbatim_string(TokenContext &ctx, Chunk &pc)
          pc.SetNlCount(pc.GetNlCount() + 1);
       }
    }
-}
+} // parse_verbatim_string
 
 
 static bool tag_compare(const deque<int> &d, size_t a_idx, size_t b_idx, size_t len)
@@ -2319,8 +2329,9 @@ static bool parse_next(TokenContext &ctx, Chunk &pc, const Chunk *prev_pc)
       }
    }
 
-   // handle VALA """ strings """
-   if (  language_is_set(lang_flag_e::LANG_VALA)
+   // handle VALA """ strings """ and Java """ text blocks """
+   if (  (  language_is_set(lang_flag_e::LANG_VALA)
+         || language_is_set(lang_flag_e::LANG_JAVA))
       && (ctx.peek() == '"')                 // 34
       && (ctx.peek(1) == '"')                // 34
       && (ctx.peek(2) == '"'))               // 34
