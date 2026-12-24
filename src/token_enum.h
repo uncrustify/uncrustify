@@ -62,6 +62,7 @@ enum class E_Token : unsigned short int
    CT_WHILE,
    CT_WHILE_OF_DO,
    CT_SWITCH,
+   CT_SWITCH_EXPR,         // C# switch expression, 'value switch { ... }'
    CT_CASE,
    CT_DO,
    CT_SYNCHRONIZED,
