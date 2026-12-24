@@ -756,7 +756,10 @@ void newlines_cleanup_braces(bool first)
                }
 
                // split, unless a newline is already there, Issue #4447
-               newline_add_between(pc, pc->GetNextNnl());
+               if (!pc->GetNext()->IsNewline())
+               {
+                  newline_add_between(pc, pc->GetNext());
+               }
             }
          }
       }
