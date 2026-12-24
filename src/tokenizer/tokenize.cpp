@@ -1506,7 +1506,7 @@ static void parse_verbatim_string(TokenContext &ctx, Chunk &pc)
          pc.SetNlCount(pc.GetNlCount() + 1);
       }
    }
-}
+} // parse_verbatim_string
 
 
 static bool tag_compare(const deque<int> &d, size_t a_idx, size_t b_idx, size_t len)
