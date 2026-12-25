@@ -1638,8 +1638,10 @@ void mark_function(Chunk *pc)
    {
       LOG_FMT(LFCN, "%s(%d): examine: text is '%s', orig line is %zu, orig col is %zu, type is %s\n",
               __func__, __LINE__, pc->GetLogText(), pc->GetOrigLine(), pc->GetOrigCol(), get_token_name(pc->GetType()));
-      // look for an assignment. Issue #575
-      Chunk const *temp = find_assign_before_statement_end(pc);
+      // look for an assignment, which only matters for an operator. Issue #575
+      Chunk const *temp = (pc->GetParentType() == E_Token::CT_OPERATOR)
+                          ? find_assign_before_statement_end(pc)
+                          : Chunk::NullChunkPtr;
 
       if (temp->IsNotNullChunk())
       {
