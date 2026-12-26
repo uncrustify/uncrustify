@@ -11,12 +11,62 @@
 #include "uncrustify.h"
 
 
+/**
+ * Finds the close paren of an open paren in an #else branch, if the paren was
+ * also opened in the #if branch and both share the close paren after the #endif:
+ *
+ *   #if A
+ *      x = foo(1,
+ *   #else
+ *      x = foo(2,
+ *   #endif
+ *              3);
+ *
+ * The close paren was already flagged together with the first open paren, thus
+ * it no longer has the type which GetClosingParen() looks for.
+ *
+ * @param po         Pointer to the open parenthesis
+ * @param closetype  The type of a flagged close paren
+ *
+ * @return The shared close paren or Chunk::NullChunkPtr
+ */
+static Chunk *get_shared_paren_close(const Chunk *po, E_Token closetype);
+
+
+static Chunk *get_shared_paren_close(const Chunk *po, E_Token closetype)
+{
+   if (po->IsNot(E_Token::CT_PAREN_OPEN))
+   {
+      return(Chunk::NullChunkPtr);
+   }
+   Chunk *pc = po->GetNext(E_Scope::PREPROC);
+
+   while (  pc->IsNotNullChunk()
+         && (  !pc->IsParenClose()
+            || pc->GetLevel() != po->GetLevel()))
+   {
+      pc = pc->GetNext(E_Scope::PREPROC);
+   }
+
+   if (pc->Is(closetype))
+   {
+      return(pc);
+   }
+   return(Chunk::NullChunkPtr);
+} // get_shared_paren_close
+
+
 Chunk *flag_parens(Chunk *po, PcfFlags flags, E_Token opentype, E_Token parent_type, bool parent_all)
 {
    LOG_FUNC_ENTRY();
    Chunk *paren_close;
 
-   paren_close = po->GetClosingParen(E_Scope::PREPROC);
+   paren_close = get_shared_paren_close(po, getMatchingToken(opentype, true));
+
+   if (paren_close->IsNullChunk())
+   {
+      paren_close = po->GetClosingParen(E_Scope::PREPROC);
+   }
 
    if (paren_close->IsNullChunk())
    {
