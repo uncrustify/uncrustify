@@ -117,8 +117,14 @@ void align_init_brace(Chunk const *start)
             if (num_token->IsNotNullChunk())
             {
                int col_diff = pc->GetColumn() - num_token->GetColumn();
+               int column   = cpd.al[idx].col - col_diff;
 
-               reindent_line(num_token, cpd.al[idx].col - col_diff);
+               // in a row with more values than the others, the token can be
+               // too far from the number to get to this column
+               if (column >= 0)
+               {
+                  reindent_line(num_token, column);
+               }
                //LOG_FMT(LSYS, "-= %zu =- NUM indent [%s] col=%d diff=%d\n",
                //        num_token->GetOrigLine(),
                //        num_token->GetLogText(), cpd.al[idx - 1].col, col_diff);
