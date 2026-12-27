@@ -855,3 +855,6 @@
 
 # align_number_right with rows of different lengths
 10329  c/align_number_right_uneven_rows.cfg             c/align_number_right_uneven_rows.c
+
+# Issue 4522
+10330  c/Issue_4522.cfg                                 c/Issue_4522.c

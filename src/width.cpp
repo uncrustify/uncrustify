@@ -139,7 +139,9 @@ static void split_before_chunk(Chunk *pc)
    LOG_FUNC_ENTRY();
    LOG_FMT(LSPLIT, "%s(%d): text '%s'\n", __func__, __LINE__, pc->GetLogText());
 
-   Chunk *prev = pc->GetPrev();
+   // As newline_add_before(), skip the virtual braces: if there is a newline
+   // before them, nothing is added, and that must not count as a change
+   Chunk *prev = pc->GetPrevNvb();
 
    if (  !pc->IsNewline()
       && !prev->IsNewline())
