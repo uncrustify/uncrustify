@@ -852,3 +852,6 @@
 
 # align_func_proto_paren
 10327  c/align_func_proto_paren_brace_thresh.cfg        c/align_func_proto_paren.c
+
+# align_number_right with rows of different lengths
+10329  c/align_number_right_uneven_rows.cfg             c/align_number_right_uneven_rows.c
