@@ -450,6 +450,10 @@ void combine_labels()
             {
                // ignore it - SQL variable name
             }
+            else if (next->TestFlags(PCF_IN_PREPROC))
+            {
+               // ignore it - preprocessor line, such as a macro body, Issue #4224
+            }
             else if (next->GetParentType() == E_Token::CT_ASSERT)
             {
                // ignore it - Java assert thing
