@@ -519,17 +519,19 @@ static bool handle_ternary_bool_context(Chunk *prev, Chunk const *pc, Chunk *nex
 
 
 /**
- * Handles && in conversion operator return types.
+ * Handles &&, & and * in conversion operator return types.
  * Pattern: operator int&&() - && should be BYREF
  * Pattern: operator std::string&&() - && should be BYREF
  * Pattern: operator T&&() - && should be BYREF (template conversion)
+ * Pattern: operator std::string&() - & should be BYREF
+ * Pattern: operator std::string*() - * should be PTR_TYPE
  *
  * @param prev  The chunk before pc
- * @param pc    The && chunk
+ * @param pc    The &&, & or * chunk
  * @param next  The chunk after pc
  * @return      true if handled, false otherwise
  */
-static bool handle_rvalue_conversion_operator(Chunk *prev, Chunk *pc, Chunk const *next);
+static bool handle_conversion_operator(Chunk *prev, Chunk *pc, Chunk const *next);
 
 
 /**
@@ -2167,15 +2169,19 @@ static bool handle_ternary_bool_context(Chunk *prev, Chunk const *pc, Chunk *nex
 } // handle_ternary_bool_context
 
 
-static bool handle_rvalue_conversion_operator(Chunk *prev, Chunk *pc, Chunk const *next)
+static bool handle_conversion_operator(Chunk *prev, Chunk *pc, Chunk const *next)
 {
-   // Handle && in conversion operator return types
+   // Handle &&, & and * in conversion operator return types
    // Pattern: operator int&&() - && should be BYREF
    // Pattern: operator std::string&&() - && should be BYREF
    // Pattern: operator T&&() - && should be BYREF (template conversion)
+   // Pattern: operator std::string&() - & should be BYREF
+   // Pattern: operator std::string*() - * should be PTR_TYPE
 
    // Check if next is a paren open (the parameter list of the conversion operator)
-   if (!next->Is(E_Token::CT_PAREN_OPEN))
+   // or another part of the return type, as in 'operator std::string*&()'
+   if (  !next->Is(E_Token::CT_PAREN_OPEN)
+      && !next->IsPointerOperator())
    {
       return(false);
    }
@@ -2184,6 +2190,8 @@ static bool handle_rvalue_conversion_operator(Chunk *prev, Chunk *pc, Chunk cons
    if (  !prev->Is(E_Token::CT_TYPE)
       && !prev->Is(E_Token::CT_WORD)
       && !prev->Is(E_Token::CT_OPERATOR_VAL)
+      && !prev->Is(E_Token::CT_QUALIFIER)
+      && !prev->Is(E_Token::CT_PTR_TYPE)
       && !prev->Is(E_Token::CT_PARAMETER_PACK))
    {
       return(false);
@@ -2196,11 +2204,24 @@ static bool handle_rvalue_conversion_operator(Chunk *prev, Chunk *pc, Chunk cons
    {
       if (tmp->Is(E_Token::CT_OPERATOR))
       {
-         // This is a conversion operator, && is an rvalue reference
-         LOG_FMT(LFCNR, "%s(%d): orig line is %zu, orig col is %zu - && is rvalue ref in conversion operator return type\n",
-                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol());
-         pc->SetType(E_Token::CT_BYREF);
+         // This is a conversion operator, pc is part of its return type
+         LOG_FMT(LFCNR, "%s(%d): orig line is %zu, orig col is %zu - '%s' is part of a conversion operator return type\n",
+                 __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
+         pc->SetType(pc->IsStar() ? E_Token::CT_PTR_TYPE : E_Token::CT_BYREF);
          return(true);
+      }
+
+      // Skip template arguments without crossing commas between call arguments.
+      if (tmp->Is(E_Token::CT_ANGLE_CLOSE))
+      {
+         Chunk const *open = tmp->GetOpeningParen();
+
+         if (open->IsNullChunk())
+         {
+            break;
+         }
+         tmp = open->GetPrevNcNnlNi();
+         continue;
       }
 
       // Continue walking back through valid conversion operator type tokens
@@ -2209,10 +2230,8 @@ static bool handle_rvalue_conversion_operator(Chunk *prev, Chunk *pc, Chunk cons
          || tmp->Is(E_Token::CT_OPERATOR_VAL)
          || tmp->Is(E_Token::CT_DC_MEMBER)       // ::
          || tmp->Is(E_Token::CT_QUALIFIER)       // const, etc
-         || tmp->Is(E_Token::CT_PARAMETER_PACK)  // T in template
-         || tmp->Is(E_Token::CT_ANGLE_CLOSE)     // end of template args
-         || tmp->Is(E_Token::CT_ANGLE_OPEN)      // start of template args
-         || tmp->Is(E_Token::CT_COMMA))          // template arg separator
+         || tmp->Is(E_Token::CT_PTR_TYPE)        // *
+         || tmp->Is(E_Token::CT_PARAMETER_PACK)) // T in template
       {
          tmp = tmp->GetPrevNcNnlNi();
          continue;
@@ -2221,7 +2240,7 @@ static bool handle_rvalue_conversion_operator(Chunk *prev, Chunk *pc, Chunk cons
       break;
    }
    return(false);
-} // handle_rvalue_conversion_operator
+} // handle_conversion_operator
 
 
 static bool handle_rvalue_func_ptr_params(Chunk const *prev, Chunk *pc, Chunk const *next)
@@ -3461,6 +3480,13 @@ void do_symbol_check(Chunk *prev, Chunk *pc, Chunk *next)
       next->SetParentType(E_Token::CT_DELETE);
    }
 
+   if (  language_is_set(lang_flag_e::LANG_CPP)                  // Issue #4427
+      && (  pc->Is(E_Token::CT_STAR)
+         || pc->Is(E_Token::CT_AMP)))
+   {
+      handle_conversion_operator(prev, pc, next);
+   }
+
    // Change E_Token::CT_STAR to E_Token::CT_PTR_TYPE or E_Token::CT_ARITH or E_Token::CT_DEREF
    if (  pc->Is(E_Token::CT_STAR)
       || (  language_is_set(lang_flag_e::LANG_CPP)
@@ -3967,7 +3993,7 @@ void do_symbol_check(Chunk *prev, Chunk *pc, Chunk *next)
       handle_fold_expression(prev, pc, next)
       || handle_bool_inside_expression_context(prev, pc, next)
       || handle_ternary_bool_context(prev, pc, next)
-      || handle_rvalue_conversion_operator(prev, pc, next)
+      || handle_conversion_operator(prev, pc, next)
       || handle_rvalue_func_ptr_params(prev, pc, next)
       || handle_rvalue_using_alias(prev, pc, next)
       || handle_rvalue_angle_close(prev, pc)
