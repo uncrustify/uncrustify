@@ -1147,6 +1147,18 @@ static bool parse_number(TokenContext &ctx, Chunk &pc)
    pc.SetType(is_float ? E_Token::CT_NUMBER_FP : E_Token::CT_NUMBER);
 
    /*
+    * A preprocessing number continues with any identifier character, digits
+    * included, so a literal that stops being a valid octal or binary number,
+    * e.g. the hexadecimal digits without 0x passed to a macro like CRC(0140930e)
+    * or CRC(0b12c3d4), must stay a single token instead of being split at the
+    * first 8, 9 or 2.
+    */
+   while (  ctx.more()
+         && CharTable::IsKw2(ctx.peek()))
+   {
+      pc.Text().append(ctx.get());
+   }
+   /*
     * If there is anything left, then we are probably dealing with garbage or
     * some sick macro junk. Eat it.
     */
