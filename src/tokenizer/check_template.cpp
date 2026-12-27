@@ -148,7 +148,11 @@ void check_template(Chunk *start, bool in_type_cast)
          LOG_FMT(LTEMPL, "%s(%d): type is %s, level is %zu\n",
                  __func__, __LINE__, get_token_name(pc->GetType()), level);
 
-         if (  (pc->GetText()[0] == '>')
+         // Inside parentheses, '>>' can only close templates which were opened
+         // there. Those are split when their own '<' is checked, so that the
+         // shift in 'template<int I, int J = (I >> 2)>' is kept.
+         if (  parens == 0
+            && (pc->GetText()[0] == '>')
             && (pc->Len() > 1))
          {
             if (pc->GetText()[1] == '=')                         // Issue #1462 and #2565
