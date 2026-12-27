@@ -17,6 +17,8 @@
 70303  vala/nullable.cfg                    vala/nullable.vala
 70304  common/empty.cfg                     vala/identifier.vala
 70306  vala/ben_036.cfg                     vala/exception-filters.vala
+70307  common/empty.cfg                     vala/struct-initializer.vala
+70308  common/space_indent_columns-4.cfg    vala/struct-initializer.vala
 
 70310  vala/mda_space_a.cfg                 vala/mdarray_space.vala
 70311  vala/sp_after_comma-a.cfg            vala/mdarray_space.vala
