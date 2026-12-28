@@ -1389,7 +1389,7 @@ static iarf_e do_space(Chunk *first, Chunk *second, int &min_sp)
       return(options::sp_cpp_before_struct_binding_after_byref());
    }
 
-   // c++17 structured bindings e.g., "auto [x, y, z]" vs. a[x, y, z]" or "auto const [x, y, z]" vs. "auto const[x, y, z]"
+   // A structured binding requires auto, possibly followed by qualifiers.
    if (  language_is_set(lang_flag_e::LANG_CPP)
       && (  first->Is(E_Token::CT_QUALIFIER)
          || first->Is(E_Token::CT_TYPE))
@@ -1397,9 +1397,19 @@ static iarf_e do_space(Chunk *first, Chunk *second, int &min_sp)
       && second->GetParentType() != E_Token::CT_OC_MSG
       && second->GetParentType() != E_Token::CT_CS_SQ_STMT)
    {
-      // Add or remove space before C++17 structured bindings.
-      log_rule("sp_cpp_before_struct_binding");
-      return(options::sp_cpp_before_struct_binding());
+      Chunk const *type = first;
+
+      while (type->Is(E_Token::CT_QUALIFIER))
+      {
+         type = type->GetPrevNcNnl();
+      }
+
+      if (type->IsString("auto"))
+      {
+         log_rule("sp_cpp_before_struct_binding");
+         return(options::sp_cpp_before_struct_binding());
+      }
+      // Array type-ids such as new char[12] use the square bracket rules below.
    }
 
    // "a [x]" vs. "a[x]"
