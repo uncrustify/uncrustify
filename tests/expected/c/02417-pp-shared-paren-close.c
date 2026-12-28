@@ -48,3 +48,41 @@ void d(int q)
     }
   }
 }
+
+
+void e(int x)
+{
+#if FOO
+  y = (1 +
+#else
+  y = fun(2 +
+#endif
+       x);
+  g(1);
+}
+
+
+void f(int x)
+{
+#if FOO
+  y = fun("foo",
+#else
+  g(2);
+  y = fun("bar",
+#endif
+          x);
+  g(1);
+}
+
+
+void h(int q)
+{
+  switch(q)
+  {
+    // comment
+    case 0:
+    {
+      break;
+    }
+  }
+}
