@@ -3903,7 +3903,8 @@ void space_text()
                && tmp->Len() > 0)
             {
                bool kw1 = CharTable::IsKw2(pc->GetText()[pc->Len() - 1]);
-               bool kw2 = CharTable::IsKw1(next->GetText()[0]);
+               // IsKw2 also matches digits: 'throw 1' must not become 'throw1'
+               bool kw2 = CharTable::IsKw2(next->GetText()[0]);
 
                if (  kw1
                   && kw2)
