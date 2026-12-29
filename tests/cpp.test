@@ -1841,3 +1841,4 @@
 60205  cpp/vbrace-if-body.cfg                               cpp/VBrace_If_EmptyBody.cpp
 60206  cpp/vbrace-if-body.cfg                               cpp/VBrace_If_BraceInit.cpp
 60210  cpp/Issue_4591.cfg                                   cpp/Issue_4591.cpp
+60211  cpp/Issue_4820.cfg                                   cpp/Issue_4820.cpp
