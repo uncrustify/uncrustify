@@ -8,6 +8,8 @@ int Bar(int x)
 		goto case 2;
 	case 2:
 		return 1;
+	case -3:
+		goto case -4;
 	case 3:
 		goto case Name;
 	default:

@@ -10,5 +10,5 @@ int foo(int a)
 	{
 		throw 7;
 	}
-	throw-8;
+	throw -8;
 }
