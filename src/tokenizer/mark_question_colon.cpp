@@ -34,11 +34,6 @@ Chunk *search_for_colon(Chunk *pc_question, int depth, bool is_sibling_ternary =
            __func__, __LINE__, pc_question->GetOrigLine(), pc_question->GetOrigCol(), pc_question->GetLevel(),
            pc_question->GetLogText());
 
-   if (pc2->Is(E_Token::CT_COLON))
-   {
-      return(pc2);
-   }
-
    // examine the next tokens, look for E2, E3, COLON, might be for a next E_Token::CT_QUESTION
    while (pc2->IsNotNullChunk())
    {
