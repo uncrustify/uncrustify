@@ -223,7 +223,9 @@ E_Token find_keyword_type(const char *word, size_t len)
       if (  strcmp(p_ret->tag, "__pragma") == 0
          || strcmp(p_ret->tag, "_Pragma") == 0)
       {
-         cpd.in_preproc = E_Token::CT_PREPROC;
+         // Issue #3386
+         cpd.in_pragma_operator = (cpd.in_preproc == E_Token::CT_NONE);
+         cpd.in_preproc         = E_Token::CT_PREPROC;
       }
       p_ret = kw_static_match(false, p_ret, cpd.lang_flags);
    }
