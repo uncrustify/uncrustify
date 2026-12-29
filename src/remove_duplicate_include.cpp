@@ -39,7 +39,10 @@ void remove_duplicate_include()
       {
          if (pc->Is(E_Token::CT_PP_INCLUDE))
          {
-            Chunk *next = pc->GetNext();
+            Chunk *next       = pc->GetNextNc();
+            bool  has_comment = preproc->GetNext()->IsComment()
+                                || pc->GetNext()->IsComment()
+                                || next->GetNext()->IsComment();
 
             //LOG_FMT(LRMRETURN, "%s(%d): orig line is %zu, orig col is %zu, text is '%s', type is %s, parent type is %s\n",
             //        __func__, __LINE__, next->GetOrigLine(), next->GetOrigCol(), next->GetLogText(),
@@ -80,6 +83,10 @@ void remove_duplicate_include()
                   includes.push_back(next);
                   pc = pc->GetNext();
                } // if (ite == itc)
+               else if (has_comment)
+               {
+                  pc = next->GetNextNl();
+               }
                else
                {
                   // erase the statement, deletes all chunks on original line
