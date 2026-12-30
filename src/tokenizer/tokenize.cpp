@@ -1206,7 +1206,6 @@ static bool parse_string(TokenContext &ctx, Chunk &pc, size_t quote_idx, bool al
       else if (  ch == '\r'
               && ctx.peek() != '\n')
       {
-         pc.Text().append(ctx.get());
          pc.SetType(E_Token::CT_STRING_MULTI);
          pc.SetNlCount(pc.GetNlCount() + 1);
       }
