@@ -2073,6 +2073,16 @@ void indent_text(bool align_again)
             }
             log_indent();
          }
+         else if (  language_is_set(lang_flag_e::LANG_VALA)
+                 && pc->GetParentType() == E_Token::CT_BRACED_INIT_LIST
+                 && frm.prev().GetOpenToken() == E_Token::CT_RETURN)
+         {
+            // Keep the initializer at the enclosing brace level even if '{' starts a new line.
+            indent_column_set(frm.prev().GetIndentTab());
+            frm.top().SetIndent(indent_column + indent_size);
+            frm.top().SetIndentTab(frm.top().GetIndent());
+            log_indent();
+         }
          else if (  (  pc->GetParentType() == E_Token::CT_BRACED_INIT_LIST
                     || (  !options::indent_compound_literal_return()
                        && pc->GetParentType() == E_Token::CT_C_CAST))

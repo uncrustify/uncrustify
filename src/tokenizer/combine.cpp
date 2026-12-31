@@ -3244,6 +3244,14 @@ void do_symbol_check(Chunk *prev, Chunk *pc, Chunk *next)
          || prev->GetParentType() == E_Token::CT_FUNC_CALL_USER)
       && !pc->TestFlags(PCF_IN_CONST_ARGS))
    {
+      // In Vala, the braces in Result () { field = value } initialize members.
+      if (  language_is_set(lang_flag_e::LANG_VALA)
+         && next->Is(E_Token::CT_WORD)
+         && next->GetNextNcNnl()->Is(E_Token::CT_ASSIGN))
+      {
+         set_paren_parent(pc, E_Token::CT_BRACED_INIT_LIST);
+         return;
+      }
       LOG_FMT(LFCN, "%s(%d): (3) SET TO E_Token::CT_FUNC_CALL: orig line is %zu, orig col is %zu, text '%s'\n",
               __func__, __LINE__, pc->GetOrigLine(), pc->GetOrigCol(), pc->GetLogText());
       set_paren_parent(pc, E_Token::CT_FUNC_CALL);
