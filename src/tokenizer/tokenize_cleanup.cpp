@@ -716,6 +716,14 @@ void tokenize_cleanup()
                make_type(tmp);
                size_t num_sp = space_needed(tmp2, tmp);
 
+               // back-to-back words need a space, as in 'operator unsigned int'
+               if (  num_sp == 0
+                  && CharTable::IsKw2(tmp2->GetText()[tmp2->Len() - 1])
+                  && CharTable::IsKw1(tmp->GetText()[0]))
+               {
+                  num_sp = 1;
+               }
+
                while (num_sp-- > 0)
                {
                   next->Text().append(" ");

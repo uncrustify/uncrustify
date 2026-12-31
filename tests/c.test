@@ -858,3 +858,6 @@
 
 # Issue 4522
 10330  c/Issue_4522.cfg                                 c/Issue_4522.c
+
+# Issue 4453
+10331  c/Issue_4453.cfg                                 c/Issue_4453.c
