@@ -3903,10 +3903,18 @@ void space_text()
                && tmp->Len() > 0)
             {
                bool kw1 = CharTable::IsKw2(pc->GetText()[pc->Len() - 1]);
-               bool kw2 = CharTable::IsKw1(next->GetText()[0]);
+               // IsKw2 also matches digits: 'throw 1' must not become 'throw1'
+               bool kw2 = CharTable::IsKw2(next->GetText()[0]);
+
+               // The sign belongs to what follows: 'throw -1' must not become 'throw-1',
+               // but '@-1' is a literal in Objective-C
+               bool sign2 = (  (  next->Is(E_Token::CT_NEG)
+                               || next->Is(E_Token::CT_POS))
+                            && !pc->IsString("@"));
 
                if (  kw1
-                  && kw2)
+                  && (  kw2
+                     || sign2))
                {
                   // back-to-back words need a space
                   LOG_FMT(LSPACE, "%s(%d): back-to-back words need a space: text '%s', next->text '%s'\n",
