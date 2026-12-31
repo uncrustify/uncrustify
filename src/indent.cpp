@@ -4611,8 +4611,8 @@ static void indent_comment(Chunk *pc, size_t col)
          /*
           * Here we want to align comments that are relatively close one to
           * another but not when the comment is a Doxygen comment (Issue #1134).
-            * A plain continuation exactly aligned with a preceding Doxygen
-            * comment is kept aligned so wrapping is idempotent (Issue #4820)
+          * A plain continuation exactly aligned with a preceding Doxygen
+          * comment is kept aligned so wrapping is idempotent (Issue #4820)
           */
          if (prev_col_diff <= options::indent_comment_align_thresh())
          {
@@ -4629,8 +4629,8 @@ static void indent_comment(Chunk *pc, size_t col)
                && prev->IsDoxygenComment()
                && !pc->IsDoxygenComment();
 
-            if (prev->IsDoxygenComment() == pc->IsDoxygenComment()
-                || wrapped_continuation)
+            if (  prev->IsDoxygenComment() == pc->IsDoxygenComment()
+               || wrapped_continuation)
             {
                const size_t next_col_diff = calc_comment_next_col_diff(pc);
                LOG_FMT(LCMTIND, "%s(%d): next_col_diff is %zu\n",
