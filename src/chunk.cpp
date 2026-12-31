@@ -241,7 +241,7 @@ bool Chunk::IsOnSameLine(const Chunk *end) const
    while (  tmp->IsNotNullChunk()
          && tmp != end)
    {
-      if (tmp->Is(E_Token::CT_NEWLINE))
+      if (tmp->IsNewline())
       {
          return(false);
       }
