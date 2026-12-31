@@ -2286,6 +2286,17 @@ void mark_function(Chunk *pc)
                  get_token_name(a->GetType()), get_token_name(a->GetParentType()));
          log_pcf_flags(LFCN, a->GetFlags());
 
+         // Issue #4690, #4691: when the function has no return type, as with
+         // 'set FUNC_DEF TEST_F', the walk reaches the end of the previous
+         // statement; don't mark the parent type of its chunks
+         if (  a->IsSemicolon()
+            || a->IsBraceOpen()
+            || a->IsBraceClose())
+         {
+            a = Chunk::NullChunkPtr;
+            break;
+         }
+
          if (  a->Is(E_Token::CT_ARITH)
             && (strcmp(a->GetLogText(), "&") == 0))
          {
