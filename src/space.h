@@ -39,6 +39,14 @@ size_t space_needed(Chunk *first, Chunk *second);
 size_t space_col_align(Chunk *first, Chunk *second);
 
 
+/**
+ * Whether space_col_align() counts one space between the two chunks only
+ * because the space is 'ignore' and the input has one there. Such a space can
+ * be the padding of an earlier alignment.
+ */
+bool space_col_align_keeps_ignored_space(Chunk *first, Chunk *second);
+
+
 const char *decode_IARF(uncrustify::iarf_e av);
 
 #endif /* SPACE_H_INCLUDED */

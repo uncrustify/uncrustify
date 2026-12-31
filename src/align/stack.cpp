@@ -240,6 +240,11 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
            __func__, __LINE__, ali->GetOrigLine(), ali->GetOrigCol(), ali->GetLogText(), ali->GetLevel(), get_token_name(ali->GetType()));
    log_rule_B("align_keep_extra_space");
 
+   // An 'ignore' space before ali that the input has: it can be the padding
+   // of an earlier alignment, so the threshold check does not count it, and
+   // the groups are the same on the next run.
+   size_t padding = 0;
+
    // Tighten down the spacing between ref and start
    if (!options::align_keep_extra_space())
    {
@@ -258,6 +263,12 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
             LOG_FMT(LAS, "AlignStack::%s(%3d): 'next' orig line %zu, orig col %zu, text '%s', level %zu, type %s\n",
                     __func__, __LINE__, next->GetOrigLine(), next->GetOrigCol(), next->GetLogText(), next->GetLevel(), get_token_name(next->GetType()));
             tmp_col += space_col_align(tmp, next);
+
+            if (  next == ali
+               && space_col_align_keeps_ignored_space(tmp, next))
+            {
+               padding = 1;
+            }
             LOG_FMT(LAS, "AlignStack::%s(%3d): 'next' column %zu, level %zu, tmp_col %zu\n",
                     __func__, __LINE__, next->GetColumn(), next->GetLevel(), tmp_col);
 
@@ -270,15 +281,18 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
          tmp = next;
       }
    }
+   // the column of start for the threshold check
+   const size_t start_col = start->GetColumn() - padding;
+
    LOG_FMT(LAS, "AlignStack::%s(%3d): m_min_col %zu, m_max_col %zu, start_col %zu, m_thresh %zu, m_gap %zu\n",
-           __func__, __LINE__, m_min_col, m_max_col, start->GetColumn(), m_thresh, m_gap);
+           __func__, __LINE__, m_min_col, m_max_col, start_col, m_thresh, m_gap);
 
    // Check threshold limits
    if (  m_max_col == 0
       || m_thresh == 0
-      || (  ((start->GetColumn() + m_gap) <= (m_thresh + (m_absolute_thresh ? m_min_col : m_max_col))) // don't use subtraction here to prevent underflow
-         && (  (start->GetColumn() + m_gap + m_thresh) >= m_max_col                                    // change the expression to mind negative expression
-            || start->GetColumn() >= m_min_col)))
+      || (  ((start_col + m_gap) <= (m_thresh + (m_absolute_thresh ? m_min_col : m_max_col))) // don't use subtraction here to prevent underflow
+         && (  (start_col + m_gap + m_thresh) >= m_max_col                                    // change the expression to mind negative expression
+            || start_col >= m_min_col)))
    {
       // we are adding it, so update the newline seqnum
       if (seqnum > m_nl_seqnum)
@@ -312,9 +326,10 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
          col_adj = start->GetColumn() - ali->GetColumn();
          gap     = start->GetColumn() - ref->GetColumnEnd();
       }
-      // See if this pushes out the max_col
-      const size_t endcol = ali->GetColumn() + col_adj
-                            + (gap < m_gap ? m_gap - gap : 0);
+      // See if this pushes out the max_col (for the threshold check, without
+      // the padding: Flush() computes the real one)
+      const size_t endcol = ali->GetColumn() - padding + col_adj
+                            + (gap - padding < m_gap ? m_gap - (gap - padding) : 0);
 
       ali->AlignData().col_adj = col_adj;
       ali->AlignData().ref     = ref;
@@ -368,7 +383,7 @@ void AlignStack::Add(Chunk *start, size_t seqnum)
 
       LOG_FMT(LAS, "AlignStack::add skipped [%zu/%zu/%zu]: line %zu, col %zu <= %zu + %zu\n",
               seqnum, m_nl_seqnum, m_seqnum,
-              start->GetOrigLine(), start->GetColumn(), m_max_col, m_thresh);
+              start->GetOrigLine(), start_col, m_max_col, m_thresh);
    }
    LOG_FMT(LAS, "AlignStack::%s(%3d): end of add\n", __func__, __LINE__);
    // produces much more log output. Use it only debugging purpose
