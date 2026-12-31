@@ -8,23 +8,29 @@
 
 #ifndef WIN32
 
-#include <limits.h>
+#include <cerrno>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 #include "uncrustify_types.h"
 
 
 bool unc_getcwd(std::string &cwd)
 {
-   char buf[PATH_MAX];
+   // Grow the buffer until the path fits
+   std::vector<char> buf(256);
 
-   if (getcwd(buf, sizeof(buf)) != nullptr)
+   while (getcwd(buf.data(), buf.size()) == nullptr)
    {
-      cwd = buf;
-      return(true);
+      if (errno != ERANGE)
+      {
+         return(false);
+      }
+      buf.resize(buf.size() * 2);
    }
-   return(false);
+   cwd = buf.data();
+   return(true);
 }
 
 
