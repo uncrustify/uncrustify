@@ -755,8 +755,11 @@ void newlines_cleanup_braces(bool first)
                   temp->ResetFlagBits(PCF_ONE_LINER);
                }
 
-               // split
-               newline_add_between(pc, pc->GetNext());
+               // split, unless a newline is already there, Issue #4447
+               if (!pc->GetNext()->IsNewline())
+               {
+                  newline_add_between(pc, pc->GetNext());
+               }
             }
          }
       }
