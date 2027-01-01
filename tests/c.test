@@ -380,6 +380,7 @@
 02414  c/nl_whole_file_ifdef.cfg                        c/whole_file_ifdef.c
 02415  c/endif.cfg                                      c/endif.c
 02416  c/cmt_nl_end.cfg                                 c/cmt_nl_end.c
+02417  c/pp-shared-paren-close.cfg                      c/pp-shared-paren-close.c
 
 02421  c/cmt_multi_check_last-f.cfg                     c/cmt_multi.c
 02422  common/empty.cfg                                 c/cmt_multi.c
