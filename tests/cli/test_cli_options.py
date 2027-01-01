@@ -895,7 +895,10 @@ def main(args):
             gen_result_path=s_path_join(script_dir, 'results/class_enum_struct_union.csv'),
         )
 
-    print("Test p and debug-csv-format option is OK")
+        if not return_value:
+            sys_exit(EX_SOFTWARE)
+
+        print("Test p and debug-csv-format option is OK")
 
     if parsed_args.config.lower() == 'debug':
         print("Test tracking space:FILE ...")
