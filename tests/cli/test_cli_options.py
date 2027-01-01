@@ -671,22 +671,6 @@ def main(args):
 
     print("Test too big is OK")
 
-    print("Test line continuations inside strings ...")
-    input_path = s_path_join(test_dir, 'results/continued-string.c')
-    expected = 'const char *text = "hello\\\n";\nint value = 42;\n'
-    for newline in (b'\n', b'\r\n', b'\r'):
-        # Write the line endings explicitly so the fixture is portable.
-        with open(input_path, 'wb') as f:
-            f.write(newline.join((b'const char *text="hello\\', b'";', b'int value=42;', b'')))
-        output, errors = proc(uncr_bin, [
-            '-c', s_path_join(script_dir, '../config/common/empty.cfg'),
-            '--set', 'sp_assign=force', '-f', input_path,
-        ])
-        if output != expected:
-            eprint('Unexpected output with line ending %r: %r\n%s' % (newline, output, errors))
-            sys_exit(EX_SOFTWARE)
-    print("Test line continuations inside strings is OK")
-
     print("Test help ...")
     #
     # Test help

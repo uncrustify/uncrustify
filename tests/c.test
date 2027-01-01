@@ -862,3 +862,6 @@
 
 # Issue 4486: physical lines in a macro call
 10332  c/issue_4486.cfg                                 c/issue_4486.c
+
+# A bare CR after a backslash must not consume the closing quote
+10333  c/continued_string_cr.cfg                         c/continued_string_cr.c
