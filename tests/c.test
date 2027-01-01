@@ -859,3 +859,6 @@
 
 # Issue 4453
 10331  c/Issue_4453.cfg                                 c/Issue_4453.c
+
+# Issue 4486: physical lines in a macro call
+10332  c/issue_4486.cfg                                 c/issue_4486.c
