@@ -61,6 +61,7 @@
 00076  c/1225.cfg                                       c/1225.c
 00077  common/empty.cfg                                 c/Issue_4176.c
 00078  c/if_chain.cfg                                   c/if_chain-M.c
+00079  common/empty.cfg                                 c/Issue_3386.c
 
 00081  c/else-if-1.cfg                                  c/else-if.c
 00082  c/else-if-2.cfg                                  c/else-if.c
@@ -855,3 +856,9 @@
 
 # align_number_right with rows of different lengths
 10329  c/align_number_right_uneven_rows.cfg             c/align_number_right_uneven_rows.c
+
+# Issue 4453
+10331  c/Issue_4453.cfg                                 c/Issue_4453.c
+
+# Issue 4486: physical lines in a macro call
+10332  c/issue_4486.cfg                                 c/issue_4486.c

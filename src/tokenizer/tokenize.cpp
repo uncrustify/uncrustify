@@ -178,6 +178,17 @@ static bool parse_cs_string(TokenContext &ctx, Chunk &pc);
 
 
 /**
+ * C# raw string literal, starts with three or more quotes and ends with the
+ * same number of quotes. It has no escapes. One or more $ may come first.
+ *
+ * @param pc  The structure to update, str is an input.
+ *
+ * @return Whether a string was parsed
+ */
+static bool parse_cs_raw_string(TokenContext &ctx, Chunk &pc);
+
+
+/**
  * VALA verbatim string or Java text block, ends with three quotes (""")
  *
  * @param pc  The structure to update, str is an input.
@@ -241,6 +252,17 @@ static void parse_pawn_pattern(TokenContext &ctx, Chunk &pc, E_Token tt);
 
 
 static bool parse_ignored(TokenContext &ctx, Chunk &pc);
+
+
+/**
+ * Parses the operand of _Pragma or __pragma, up to the matching close paren.
+ *
+ * @param pc  The structure to update, str is an input.
+ *
+ * @return true if the whole operand is on the current line, without comments or
+ *         raw strings
+ */
+static bool parse_pragma_operand(TokenContext &ctx, Chunk &pc);
 
 
 /**
@@ -1464,6 +1486,64 @@ static bool parse_cs_string(TokenContext &ctx, Chunk &pc)
 } // parse_cs_string
 
 
+static bool parse_cs_raw_string(TokenContext &ctx, Chunk &pc)
+{
+   size_t prefix_len = 0;
+
+   while (ctx.peek(prefix_len) == '$')              // 36
+   {
+      ++prefix_len;
+   }
+   size_t quote_count = 0;
+
+   while (ctx.peek(prefix_len + quote_count) == '"')   // 34
+   {
+      ++quote_count;
+   }
+
+   if (quote_count < 3)
+   {
+      return(false);
+   }
+   pc.SetType(E_Token::CT_STRING);
+
+   for (size_t i = 0; i < prefix_len + quote_count; ++i)
+   {
+      pc.Text().append(ctx.get());
+   }
+
+   // a shorter run of quotes is part of the text
+   size_t quotes_in_a_row = 0;
+
+   while (  ctx.more()
+         && quotes_in_a_row < quote_count)
+   {
+      const size_t ch = ctx.get();
+      pc.Text().append(ch);
+
+      if (ch == '"')                         // 34
+      {
+         ++quotes_in_a_row;
+      }
+      else
+      {
+         quotes_in_a_row = 0;
+      }
+
+      if (ch == '\n')
+      {
+         pc.SetType(E_Token::CT_STRING_MULTI);
+         pc.SetNlCount(pc.GetNlCount() + 1);
+      }
+      else if (ch == '\r')
+      {
+         pc.SetType(E_Token::CT_STRING_MULTI);
+      }
+   }
+   return(true);
+} // parse_cs_raw_string
+
+
 static void parse_verbatim_string(TokenContext &ctx, Chunk &pc)
 {
    pc.SetType(E_Token::CT_STRING);
@@ -2191,6 +2271,82 @@ static bool parse_ignored(TokenContext &ctx, Chunk &pc)
 } // parse_ignored
 
 
+static bool parse_pragma_operand(TokenContext &ctx, Chunk &pc)
+{
+   if (ctx.peek() != '(')
+   {
+      return(false);
+   }
+   TokenInfo ss;
+   size_t    level = 0;
+   size_t    quote = 0;
+   size_t    last  = 0;
+
+   ctx.save(ss);
+   pc.Text().clear();
+
+   while (ctx.more())
+   {
+      const size_t ch = ctx.peek();
+
+      if (  ch == '\n'
+         || ch == '\r')
+      {
+         break;
+      }
+
+      if (quote != 0)
+      {
+         if (last == '\\')
+         {
+            pc.Text().append(ctx.get());
+            last = 0;
+            continue;
+         }
+
+         if (ch == quote)
+         {
+            quote = 0;
+         }
+      }
+      else if (  ch == '"'
+              || ch == '\'')
+      {
+         if (last == 'R')
+         {
+            break;
+         }
+         quote = ch;
+      }
+      else if (  ch == '/'
+              && (  ctx.peek(1) == '/'
+                 || ctx.peek(1) == '*'))
+      {
+         break;
+      }
+      else if (ch == '(')
+      {
+         level++;
+      }
+      else if (ch == ')')
+      {
+         level--;
+      }
+      pc.Text().append(ctx.get());
+      last = ch;
+
+      if (level == 0)
+      {
+         pc.SetType(E_Token::CT_PREPROC_BODY);
+         return(true);
+      }
+   }
+   ctx.restore(ss);
+   pc.Text().clear();
+   return(false);
+} // parse_pragma_operand
+
+
 static bool parse_next(TokenContext &ctx, Chunk &pc, const Chunk *prev_pc)
 {
    if (!ctx.more())
@@ -2228,6 +2384,16 @@ static bool parse_next(TokenContext &ctx, Chunk &pc, const Chunk *prev_pc)
    if (parse_whitespace(ctx, pc))
    {
       return(true);
+   }
+
+   // Issue #3386
+   if (cpd.in_pragma_operator)
+   {
+      if (parse_pragma_operand(ctx, pc))
+      {
+         return(true);
+      }
+      cpd.in_pragma_operator = false;
    }
 
    // Handle unknown/unhandled preprocessors
@@ -2306,7 +2472,8 @@ static bool parse_next(TokenContext &ctx, Chunk &pc, const Chunk *prev_pc)
 
    if (language_is_set(lang_flag_e::LANG_CS))
    {
-      if (parse_cs_string(ctx, pc))
+      if (  parse_cs_raw_string(ctx, pc)
+         || parse_cs_string(ctx, pc))
       {
          return(true);
       }
@@ -2926,6 +3093,15 @@ void tokenize(const deque<int> &data, Chunk *ref)
             // When we have a PAREN_CLOSE in a PP_DEFINE we should be terminating a MACRO_FUNC
             // arguments list. Therefore we can enter the PP_IGNORE state and ignore next chunks.
             cpd.in_preproc = E_Token::CT_PP_IGNORE;
+         }
+
+         // The code after the operand of _Pragma or __pragma is not part of it, Issue #3386
+         if (  cpd.in_pragma_operator
+            && pc->Is(E_Token::CT_PREPROC_BODY))
+         {
+            cpd.in_pragma_operator = false;
+            cpd.in_preproc         = E_Token::CT_NONE;
+            cpd.preproc_ncnl_count = 0;
          }
       }
       else

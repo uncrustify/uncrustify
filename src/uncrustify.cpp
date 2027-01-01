@@ -2580,6 +2580,7 @@ void uncrustify_end()
    cpd.changes     = 0;
    cpd.in_preproc  = E_Token::CT_NONE;
    memset(cpd.le_counts, 0, sizeof(cpd.le_counts));
+   cpd.in_pragma_operator                     = false;
    cpd.preproc_ncnl_count                     = 0;
    cpd.ifdef_over_whole_file                  = 0;
    cpd.warned_unable_string_replace_tab_chars = false;
