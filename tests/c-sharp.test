@@ -127,6 +127,10 @@
 12211  common/del_semicolon.cfg                     cs/Issue_4439.cs
 12212  common/UNI-18777.cfg                         cs/Issue_4439.cs
 
+# null-forgiving versus logical negation
+12220  common/empty.cfg                             cs/null-forgiving.cs
+12221  cs/null-forgiving.cfg                        cs/null-forgiving.cs
+
 19000  cs/UNI-58354.cfg                             cs/UNI-58354.cs
 
 20010  cs/UNI-32658.cfg                             cs/UNI-32658.cs

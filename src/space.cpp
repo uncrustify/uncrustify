@@ -3305,6 +3305,26 @@ static iarf_e do_space(Chunk *first, Chunk *second, int &min_sp)
       return(IARF_IGNORE);
    }
 
+   // In C# a member access or an expression terminator cannot be the
+   // operand of prefix '!'. Attach postfix '!' without changing how the
+   // following token or an ambiguous prefix expression is formatted.
+   if (  second->Is(E_Token::CT_NOT)
+      && language_is_set(lang_flag_e::LANG_CS)
+      && !first->IsCommentOrNewline()
+      && !second->TestFlags(PCF_IN_PREPROC))
+   {
+      Chunk const *next = second->GetNextNcNnl();
+
+      if (  next->Is(E_Token::CT_MEMBER) || next->Is(E_Token::CT_NULLCOND)
+         || next->IsParenClose() || next->Is(E_Token::CT_SQUARE_CLOSE)
+         || next->Is(E_Token::CT_COMMA) || next->Is(E_Token::CT_SEMICOLON)
+         || next->Is(E_Token::CT_BRACE_CLOSE))
+      {
+         log_rule("REMOVE");
+         return(IARF_REMOVE);
+      }
+   }
+
    if (first->Is(E_Token::CT_NOT))
    {
       if (  second->Is(E_Token::CT_NOT)
