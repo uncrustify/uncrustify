@@ -100,6 +100,7 @@
 12005  common/empty.cfg                             cs/bug_1591.cs
 12006  cs/verbatim_strings.cfg                      cs/raw_strings.cs
 12007  cs/verbatim_strings.cfg                      cs/verbatim_interpolated_strings.cs
+12008  common/empty.cfg                             cs/utf8_strings.cs
 
 12101  cs/indent_using_block-f.cfg                  cs/bug_i_679.cs
 12102  cs/mod_full_brace_nl_block_rem_mlcond-0.cfg  cs/mod_full_brace_nl_block_rem_mlcond.cs

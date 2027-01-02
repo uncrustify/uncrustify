@@ -189,6 +189,14 @@ static bool parse_cs_raw_string(TokenContext &ctx, Chunk &pc);
 
 
 /**
+ * C# UTF-8 string literal, adds the u8 suffix to the string before it.
+ *
+ * @param pc  The structure to update, str is an input.
+ */
+static void parse_cs_utf8_suffix(TokenContext &ctx, Chunk &pc);
+
+
+/**
  * VALA verbatim string or Java text block, ends with three quotes (""")
  *
  * @param pc  The structure to update, str is an input.
@@ -1553,6 +1561,19 @@ static bool parse_cs_raw_string(TokenContext &ctx, Chunk &pc)
 } // parse_cs_raw_string
 
 
+static void parse_cs_utf8_suffix(TokenContext &ctx, Chunk &pc)
+{
+   if (  (  ctx.peek() == 'u'                        // 117
+         || ctx.peek() == 'U')                       // 85
+      && ctx.peek(1) == '8'                          // 56
+      && !CharTable::IsKw2(ctx.peek(2)))
+   {
+      pc.Text().append(ctx.get());
+      pc.Text().append(ctx.get());
+   }
+} // parse_cs_utf8_suffix
+
+
 static void parse_verbatim_string(TokenContext &ctx, Chunk &pc)
 {
    pc.SetType(E_Token::CT_STRING);
@@ -2484,6 +2505,7 @@ static bool parse_next(TokenContext &ctx, Chunk &pc, const Chunk *prev_pc)
       if (  parse_cs_raw_string(ctx, pc)
          || parse_cs_string(ctx, pc))
       {
+         parse_cs_utf8_suffix(ctx, pc);
          return(true);
       }
    }
