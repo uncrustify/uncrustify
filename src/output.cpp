@@ -179,11 +179,9 @@ static bool next_word_exceeds_limit(const UncText &text, size_t idx);
  * On the first line, column == base_col.
  * On subsequent lines, column >= base_col.
  *
- * @param brace_col  the brace-level indent of the comment
- * @param base_col   the indent of the start of the comment (multiline)
- * @param column     the column that we should end up in
+ * @param cmt the comment and its target columns
  */
-static void cmt_output_indent(size_t brace_col, size_t base_col, size_t column);
+static void cmt_output_indent(const cmt_reflow &cmt);
 
 
 /**
@@ -471,16 +469,25 @@ static void output_to_column(size_t column, bool allow_tabs)
 }
 
 
-static void cmt_output_indent(size_t brace_col, size_t base_col, size_t column)
+static void cmt_output_indent(const cmt_reflow &cmt)
 {
+   if (  cpd.column == 1
+      && cmt.pc->IsPreproc()
+      && options::pp_indent_with_tabs() == 0)
+   {
+      // Use spaces for the indent, not for tabs inside the comment.
+      log_rule_B("pp_indent_with_tabs");
+      output_to_column(cmt.column, false);
+      return;
+   }
    log_rule_B("indent_cmt_with_tabs");
    size_t iwt = options::indent_cmt_with_tabs() ? 2 :
                 (options::indent_with_tabs() ? 1 : 0);
 
-   size_t tab_col = (iwt == 0) ? 0 : ((iwt == 1) ? brace_col : base_col);
+   size_t tab_col = (iwt == 0) ? 0 : ((iwt == 1) ? cmt.brace_col : cmt.base_col);
 
    // LOG_FMT(LSYS, "%s(brace=%zd base=%zd col=%zd iwt=%zd) tab=%zd cur=%zd\n",
-   //        __func__, brace_col, base_col, column, iwt, tab_col, cpd.column);
+   //        __func__, cmt.brace_col, cmt.base_col, cmt.column, iwt, tab_col, cpd.column);
 
    cpd.did_newline = false;
 
@@ -496,7 +503,7 @@ static void cmt_output_indent(size_t brace_col, size_t base_col, size_t column)
    }
 
    // space out the rest
-   while (cpd.column < column)
+   while (cpd.column < cmt.column)
    {
       add_text(" ");
    }
@@ -1635,7 +1642,7 @@ static void add_comment_text(const UncText &text,
       {
          in_word = false;
          add_char('\n');
-         cmt_output_indent(cmt.brace_col, cmt.base_col, cmt.column);
+         cmt_output_indent(cmt);
 
          if (cmt.xtra_indent > 0)
          {
@@ -1664,7 +1671,7 @@ static void add_comment_text(const UncText &text,
          log_rule_B("cmt_width");
          in_word = false;
          add_char('\n');
-         cmt_output_indent(cmt.brace_col, cmt.base_col, cmt.column);
+         cmt_output_indent(cmt);
 
          if (cmt.xtra_indent > 0)
          {
@@ -1832,7 +1839,7 @@ static void output_cmt_start(cmt_reflow &cmt, Chunk *pc)
    //        __func__, cmt.brace_col, cmt.base_col, cmt.column);
 
    // Bump out to the column
-   cmt_output_indent(cmt.brace_col, cmt.base_col, cmt.column);
+   cmt_output_indent(cmt);
 } // output_cmt_start
 
 
@@ -2755,7 +2762,7 @@ static void output_comment_multi(Chunk *pc)
                   // The number of spaces to insert at the start of subsequent comment lines.
                   log_rule_B("cmt_sp_before_star_cont");
                   cmt.column = cmt_col + options::cmt_sp_before_star_cont();
-                  cmt_output_indent(cmt.brace_col, cmt.base_col, cmt.column);
+                  cmt_output_indent(cmt);
 
                   if (cmt.xtra_indent > 0)
                   {
@@ -2794,7 +2801,7 @@ static void output_comment_multi(Chunk *pc)
                   if (options::cmt_star_cont())
                   {
                      cmt.column = start_col;
-                     cmt_output_indent(cmt.brace_col, cmt.base_col, cmt.column);
+                     cmt_output_indent(cmt);
 
                      if (cmt.xtra_indent > 0)
                      {
@@ -2808,7 +2815,7 @@ static void output_comment_multi(Chunk *pc)
                   else
                   {
                      cmt.column = ccol;
-                     cmt_output_indent(cmt.brace_col, cmt.base_col, cmt.column);
+                     cmt_output_indent(cmt);
                   }
                }
                else
@@ -2816,7 +2823,7 @@ static void output_comment_multi(Chunk *pc)
                   // The number of spaces to insert at the start of subsequent comment lines.
                   log_rule_B("cmt_sp_before_star_cont");
                   cmt.column = cmt_col + options::cmt_sp_before_star_cont();
-                  cmt_output_indent(cmt.brace_col, cmt.base_col, cmt.column);
+                  cmt_output_indent(cmt);
 
                   if (cmt.xtra_indent > 0)
                   {
@@ -3451,7 +3458,7 @@ static void output_comment_multi_simple(Chunk *pc)
                                 ? 0 : line_column + col_diff;
                }
                cmt.column = line_column;
-               cmt_output_indent(cmt.brace_col, cmt.base_col, cmt.column);
+               cmt_output_indent(cmt);
             }
             add_text(line);
 

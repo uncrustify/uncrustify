@@ -422,6 +422,10 @@
 02524  c/pp_indent_with_tabs_-1_1.cfg                   c/pp_indent_with_tabs.c
 02525  c/pp_indent_with_tabs_-1_2.cfg                   c/pp_indent_with_tabs.c
 
+# A macro comment follows preprocessor indentation without changing its contents.
+02526  c/pp_indent_with_tabs_0.cfg                      c/pp_comment_indent.c
+02527  c/pp_indent_with_tabs_-1_1.cfg                   c/pp_comment_indent.c
+
 02530  common/empty.cfg                                 c/pp_multiline_define.c
 02531  common/Issue_3052.cfg                            c/pp_multiline_define.c
 02532  c/pp_multiline_define_ignore_body.cfg            c/pp_multiline_define.c
