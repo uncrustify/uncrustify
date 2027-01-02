@@ -866,3 +866,6 @@
 
 # Issue 4486: physical lines in a macro call
 10332  c/issue_4486.cfg                                 c/issue_4486.c
+
+# Issue 4135: do without braces in a macro
+10334  common/empty.cfg                                 c/Issue_4135.c
