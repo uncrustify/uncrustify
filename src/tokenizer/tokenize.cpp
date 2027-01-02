@@ -1295,6 +1295,14 @@ static cs_string_t parse_cs_string_start(TokenContext &ctx, Chunk &pc)
    {
       stringType |= CS_STRING_VERBATIM;
       ++offset;
+
+      // C# 8 also allows @$"" for an interpolated verbatim string
+      if (  !(stringType & CS_STRING_INTERPOLATED)
+         && ctx.peek(offset) == '$')                // 36
+      {
+         stringType |= CS_STRING_INTERPOLATED;
+         ++offset;
+      }
    }
 
    if (ctx.peek(offset) == '"')                     // 34
