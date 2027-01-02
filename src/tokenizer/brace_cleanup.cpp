@@ -1108,6 +1108,18 @@ static bool check_complex_statements(ParsingFrame &frm, Chunk *pc, const BraceSt
       }
    }
 
+   // There are no virtual braces in a preprocessor directive, so the body of a
+   // E_Token::CT_DO without braces ends at the semicolon before its 'while'
+   if (  frm.top().GetStage() == E_BraceStage::BRACE_DO
+      && pc->TestFlags(PCF_IN_PREPROC)
+      && pc->IsSemicolon()
+      && pc->GetNextNcNnl()->Is(E_Token::CT_WHILE))
+   {
+      frm.top().SetStage(E_BraceStage::WHILE);
+
+      return(false);
+   }
+
    // Check for E_Token::CT_WHILE after the E_Token::CT_DO
    if (frm.top().GetStage() == E_BraceStage::WHILE)
    {
@@ -1279,7 +1291,16 @@ static bool handle_complex_close(ParsingFrame &frm, Chunk *pc, const BraceState 
    }
    else if (frm.top().GetStage() == E_BraceStage::BRACE_DO)
    {
-      frm.top().SetStage(E_BraceStage::WHILE);
+      // Without braces, a ')', ']' or '>' is only a part of the body,
+      // see check_complex_statements()
+      if (  !pc->TestFlags(PCF_IN_PREPROC)
+         || pc->IsSemicolon()
+         || pc->Is(E_Token::CT_BRACE_CLOSE)
+         || pc->Is(E_Token::CT_VBRACE_CLOSE)
+         || pc->Is(E_Token::CT_MACRO_CLOSE))
+      {
+         frm.top().SetStage(E_BraceStage::WHILE);
+      }
    }
    else if (frm.top().GetStage() == E_BraceStage::WOD_PAREN)
    {
