@@ -1734,11 +1734,16 @@ void mark_function(Chunk *pc)
     * Determine if this is a function call or a function def/proto
     * We check for level==1 to allow the case that a function prototype is
     * wrapped in a macro: "MACRO(void foo(void));"
+    * In a C struct, [] ends a flexible array declarator. Keep a trailing
+    * macro such as ALIGNED(16) classified as a call.
     */
    if (  pc->Is(E_Token::CT_FUNC_CALL)
       && (  pc->GetLevel() == pc->GetBraceLevel()
          || pc->GetLevel() == 1)
-      && !pc->TestFlags(PCF_IN_ARRAY_ASSIGN))
+      && !pc->TestFlags(PCF_IN_ARRAY_ASSIGN)
+      && !(  prev->Is(E_Token::CT_TSQUARE)
+          && pc->TestFlags(PCF_IN_STRUCT)
+          && language_is_set(lang_flag_e::LANG_C)))
    {
       bool isa_def  = false;
       bool hit_star = false;
